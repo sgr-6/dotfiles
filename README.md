@@ -1,0 +1,191 @@
+# Sagar's Fedora Hyprland Dotfiles
+
+Personal Hyprland setup on Fedora 44, built on top of [KooL's Hyprland-Dots](https://github.com/LinuxBeginnings/Hyprland-Dots). The configuration is managed with GNU Stow and keeps GDM/GNOME available as a fallback.
+
+## Setup
+
+| Component | Version / Details |
+| --- | --- |
+| OS | Fedora 44 (x86_64) |
+| Kernel | 6.19.10-300.fc44.x86_64 |
+| CPU | Intel Core 5 210H (8C/12T) |
+| GPU | Intel Raptor Lake-P iGPU + NVIDIA RTX 3050 Laptop |
+| NVIDIA driver | Proprietary 620.70.06 |
+| Compositor | Hyprland 0.57.2 |
+| Bar | Waybar 0.16.0 |
+| Launcher | Rofi 2.0.0 |
+| Terminal | kitty 0.49.2 |
+| Shell | zsh 5.9 + Oh My Zsh (`agnosterzak`) |
+| Wallpaper / colors | awww 0.12.1 + wallust 3.5.2 |
+| Login manager | GDM (GNOME 50.6 fallback) |
+| KooL dots | v2.3.28.3 |
+
+The KooL NVIDIA installer option was skipped because the proprietary driver was already installed. SDDM was not installed; GDM remains enabled.
+
+## Installation
+
+This repository contains configuration files, not a full package installer. Install Hyprland and the KooL dependencies first, then stow these files over the generated configuration.
+
+### 1. Install Fedora Hyprland
+
+```bash
+git clone --depth=1 https://github.com/LinuxBeginnings/Fedora-Hyprland.git ~/Fedora-Hyprland
+cd ~/Fedora-Hyprland
+chmod +x install.sh
+./install.sh
+```
+
+Installation choices:
+
+- Install the KooL Hyprland dotfiles.
+- Enable zsh/Oh My Zsh.
+- Enable GTK themes/icons.
+- Add your user to the `input` group.
+- Do **not** install SDDM if you want to keep GDM.
+- Leave NVIDIA disabled if the proprietary driver is already working.
+
+### 2. Stow this repository
+
+```bash
+git clone https://github.com/sgr-6/dotfiles.git ~/dotfiles
+cd ~/dotfiles
+chmod +x install.sh
+./install.sh
+```
+
+`install.sh` backs up conflicting paths to `~/dotfiles-backup-<timestamp>`, then runs:
+
+```bash
+stow --no-folding -t "$HOME" hypr waybar wallust rofi kitty wallpaper \
+  btop cava fastfetch starship opencode ghostty swaync quickshell yazi \
+  wlogout swappy qt5ct qt6ct kvantum nwg-dock-hyprland waybar-weather zsh
+```
+
+To clone the KooL wallpaper collection at the same time:
+
+```bash
+./install.sh --with-wallpapers
+```
+
+Or clone it manually:
+
+```bash
+git clone --depth=1 https://github.com/LinuxBeginnings/Wallpaper-Bank.git ~/Pictures/wallpapers
+```
+
+### 3. Log in
+
+Log out and choose **Hyprland** at the GDM login screen. GNOME remains available from the same login screen.
+
+## Keybinds
+
+Press `SUPER + H` for the hint window or `SUPER + SHIFT + K` for the searchable keybind list.
+
+| Shortcut | Action |
+| --- | --- |
+| `SUPER + Return` | Open terminal |
+| `SUPER + D` | App launcher |
+| `SUPER + E` | File manager |
+| `SUPER + B` | Browser |
+| `SUPER + W` | Wallpaper selector |
+| `SUPER + T` | Global theme switcher (wallust) |
+| `SUPER + SHIFT + W` | Wallpaper effects |
+| `CTRL + ALT + W` | Random wallpaper |
+| `SUPER + A` | Desktop overview |
+| `SUPER + H` | Help / cheat sheet |
+| `SUPER + SHIFT + K` | Search keybinds |
+| `SUPER + SHIFT + O` | Change Oh My Zsh theme |
+| `SUPER + SHIFT + E` | Quick settings |
+| `SUPER + SHIFT + N` | Notification panel |
+| `SUPER + ALT + D` | Display profile menu |
+| `SUPER + ALT + B` | Waybar layout menu |
+| `SUPER + CTRL + B` | Waybar style menu |
+| `SUPER + CTRL + ALT + B` | Toggle Waybar |
+| `SUPER + ALT + R` | Refresh Waybar and menus |
+| `SUPER + ALT + E` | Emoji menu |
+| `SUPER + ALT + C` | Calculator |
+| `SUPER + ALT + V` | Clipboard manager |
+| `SUPER + S` | Web search |
+| `SUPER + C` | SSH session manager |
+| `SUPER + N` | Toggle night light |
+| `SUPER + SHIFT + A` | Animations menu |
+| `SUPER + SHIFT + G` | Game mode |
+| `SUPER + Q` | Close active window |
+| `SUPER + F` | Maximize window |
+| `SUPER + SHIFT + F` | Fullscreen |
+| `SUPER + SPACE` | Toggle floating |
+| `SUPER + 1..0` | Switch workspace |
+| `SUPER + SHIFT + 1..0` | Move window to workspace |
+| `ALT + Tab` | Cycle windows |
+| `SUPER + Print` | Screenshot |
+| `ALT + SHIFT + S` | Region screenshot |
+| `CTRL + ALT + L` | Lock screen |
+| `CTRL + ALT + P` | Power menu |
+| `CTRL + ALT + Delete` | Exit Hyprland |
+
+## Repository Layout
+
+| Stow package | Target |
+| --- | --- |
+| `hypr` | `~/.config/hypr` (Lua config, scripts, UserConfigs) |
+| `waybar` | `~/.config/hypr/waybar` |
+| `wallust` | `~/.config/hypr/wallust` |
+| `rofi` | `~/.config/hypr/rofi` |
+| `kitty` | `~/.config/hypr/UserConfigs/kitty.conf` and `kitty-themes` |
+| `wallpaper` | `~/.config/hypr/scripts` wallpaper scripts |
+| `btop`, `cava`, `fastfetch`, `starship` | `~/.config/*` |
+| `ghostty`, `swaync`, `quickshell`, `yazi`, `wlogout` | `~/.config/*` |
+| `swappy`, `qt5ct`, `qt6ct`, `kvantum`, `nwg-dock-hyprland`, `waybar-weather` | `~/.config/*` |
+| `opencode` | `~/.config/opencode/opencode.jsonc` |
+| `zsh` | `~/.zshrc`, `~/.zprofile` |
+| `gnome/dconf.ini` | Optional GNOME settings export |
+| `pkglist.txt` | Installed package reference |
+
+## Customization
+
+- Put personal Hyprland changes in `~/.config/hypr/UserConfigs/`.
+- Put custom scripts in `~/.config/hypr/UserScripts/`.
+- Wallpaper selection is handled by `SUPER + W`; wallust regenerates colors from the selected image.
+- Wallust-generated palettes are included as a working baseline. Changing wallpapers updates them.
+- Monitor layouts are stored in `~/.config/hypr/UserConfigs/monitors.lua` and managed with `SUPER + ALT + D`.
+- Terminal themes are selected with `SUPER + CTRL + K` (kitty) and `SUPER + CTRL + G` (Ghostty).
+- Rofi themes are selected with `SUPER + CTRL + R`.
+- Logout themes are selected with `SUPER + CTRL + W`.
+
+## GNOME Fallback
+
+GDM and GNOME are intentionally left installed. The exported GNOME settings are in `gnome/dconf.ini`.
+
+Only load the export if you want to reproduce the GNOME configuration:
+
+```bash
+dconf load / < ~/dotfiles/gnome/dconf.ini
+```
+
+`pkglist.txt` was generated with:
+
+```bash
+dnf repoquery --userinstalled --qf '%{name}\n' | sort -u
+```
+
+## Notes
+
+- Wallpapers are not stored in this repository. Use `~/Pictures/wallpapers` or clone [Wallpaper-Bank](https://github.com/LinuxBeginnings/Wallpaper-Bank).
+- Generated wallust palettes are tracked so the first Hyprland login has a complete theme. They will change when a new wallpaper is selected.
+- The opencode package contains only `opencode.jsonc`; `node_modules` and local package files are ignored.
+- The fastfetch default logo uses `~/.config/fastfetch/images/fedora.png`; that single image is included. Other distro logos are not.
+- Secrets, caches, runtime wallpaper links, and large local assets are excluded by `.gitignore`.
+
+## Credits
+
+- [KooL's Hyprland-Dots](https://github.com/LinuxBeginnings/Hyprland-Dots) and [Fedora-Hyprland](https://github.com/LinuxBeginnings/Fedora-Hyprland) by JaKooLit / LinuxBeginnings.
+- [Wallpaper-Bank](https://github.com/LinuxBeginnings/Wallpaper-Bank).
+- [Hyprland](https://hyprland.org/), [Waybar](https://github.com/Alexays/Waybar), [Rofi](https://github.com/davatorium/rofi), [kitty](https://sw.kovidgoyal.net/kitty/), [wallust](https://codeberg.org/explosion-mental/wallust), and [awww](https://codeberg.org/LGFae/awww).
+- GTK themes/icons and Bibata cursor packages used by the KooL Fedora installer.
+- Catppuccin and other theme authors whose palettes are included through KooL.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+The configuration is derived from KooL's GPLv3 Hyprland-Dots. Upstream files retain their original copyright and SPDX headers.
