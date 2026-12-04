@@ -5,7 +5,8 @@
 //   click other running app -> focus it
 //   click app not running   -> open it
 //   middle click            -> open a new window
-//   right click             -> pin / unpin
+//   right click             -> menu: New Window, the app's own actions,
+//                              Pin/Unpin, Quit (closes all its windows)
 // Pinned apps are shared with nwg-dock: ~/.cache/nwg-dock-pinned
 // Start: qs -c dock -n      Toggle: qs -c dock ipc call dock toggle
 import Quickshell
@@ -141,6 +142,121 @@ ShellRoot {
         focusWin(pick);
     }
 
+    function closeWin(t) {
+        Hyprland.dispatch('hl.dsp.window.close({ window = "address:' + addr(t) + '" })');
+    }
+
+    // ---------- right-click menu ----------
+    // Rows: { label, kind } where kind is "title", "sep", "new", "action:<n>",
+    // "pin" or "quit".
+    property string menuApp: ""
+    property var menuRows: []
+    function openMenu(item, appId) {
+        const e = entryFor(appId);
+        const wins = windowsOf(appId);
+        const rows = [{ label: e && e.name ? e.name : appId, kind: "title" }];
+        rows.push({ label: "New Window", kind: "new" });
+        if (e && e.actions)
+            for (let i = 0; i < e.actions.length; i++)
+                rows.push({ label: e.actions[i].name, kind: "action:" + i });
+        rows.push({ label: "", kind: "sep" });
+        rows.push({ label: pinned.indexOf(appId) >= 0 ? "Unpin from Dock" : "Pin to Dock", kind: "pin" });
+        if (wins.length > 0)
+            rows.push({ label: wins.length > 1 ? "Quit " + wins.length + " Windows" : "Quit", kind: "quit" });
+        menuApp = appId;
+        menuRows = rows;
+        menu.anchor.item = item;
+        menu.visible = true;
+    }
+    function runMenu(kind) {
+        const appId = menuApp;
+        menu.visible = false;
+        if (kind === "new") launch(appId);
+        else if (kind === "pin") togglePin(appId);
+        else if (kind === "quit") windowsOf(appId).forEach(w => closeWin(w));
+        else if (kind.startsWith("action:")) {
+            const e = entryFor(appId);
+            const a = e && e.actions ? e.actions[parseInt(kind.slice(7))] : null;
+            if (a) a.execute();
+        }
+    }
+
+    PopupWindow {
+        id: menu
+        visible: false
+        grabFocus: true               // a click outside closes it
+        anchor.window: dock
+        anchor.edges: Edges.Top       // above the icon ...
+        anchor.gravity: Edges.Top
+        anchor.margins.bottom: 4
+        color: "transparent"
+        implicitWidth: Math.max(170, menuCol.implicitWidth + 12)
+        implicitHeight: menuCol.implicitHeight + 12
+
+        // Same look as the bar and panel: black, 1px white border, radius 10.
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            border.color: "white"
+            border.width: 1
+            radius: 10
+
+            Column {
+                id: menuCol
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 2
+
+                Repeater {
+                    model: root.menuRows
+                    delegate: Item {
+                        id: rowItem
+                        required property var modelData
+                        readonly property bool clickable: modelData.kind !== "title" && modelData.kind !== "sep"
+                        width: menuCol.width
+                        implicitWidth: label.implicitWidth + 20
+                        height: modelData.kind === "sep" ? 9 : 26
+
+                        Rectangle {          // separator line
+                            visible: rowItem.modelData.kind === "sep"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width; height: 1
+                            color: Qt.rgba(1, 1, 1, 0.35)
+                        }
+                        Rectangle {          // hover: white row, black text
+                            anchors.fill: parent
+                            visible: rowItem.clickable && rowMa.containsMouse
+                            radius: 6
+                            color: "white"
+                        }
+                        Text {
+                            id: label
+                            visible: rowItem.modelData.kind !== "sep"
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 10
+                            width: parent.width - 20
+                            elide: Text.ElideRight
+                            text: rowItem.modelData.label
+                            color: rowItem.clickable && rowMa.containsMouse ? "black" : "white"
+                            opacity: rowItem.modelData.kind === "title" ? 0.6 : 1
+                            font.family: "JetBrains Mono"
+                            font.bold: true
+                            font.pixelSize: 13
+                        }
+                        MouseArea {
+                            id: rowMa
+                            anchors.fill: parent
+                            enabled: rowItem.clickable
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.runMenu(rowItem.modelData.kind)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // ---------- dock window ----------
     PanelWindow {
         id: dock
@@ -236,7 +352,7 @@ ShellRoot {
                         onClicked: m => {
                             if (m.button === Qt.LeftButton) root.activate(cell.modelData);
                             else if (m.button === Qt.MiddleButton) root.launch(cell.modelData);
-                            else root.togglePin(cell.modelData);
+                            else root.openMenu(cell, cell.modelData);
                         }
                     }
                 }
