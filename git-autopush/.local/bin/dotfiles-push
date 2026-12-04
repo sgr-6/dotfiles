@@ -1,0 +1,34 @@
+#!/usr/bin/bash
+# dotfiles-push - push ~/dotfiles (branch main) to GitHub when it has
+# unpushed commits. Run by ~/dotfiles/.git/hooks/post-commit after every
+# commit, and hourly by dotfiles-push.timer for anything that was missed
+# (offline, etc.). Never force-pushes: if GitHub has commits you don't,
+# it stops and logs it.   Log: ~/.local/state/dotfiles-push.log
+set -u
+REPO=${DOTFILES:-$HOME/dotfiles}
+LOG=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-push.log
+mkdir -p "$(dirname "$LOG")"
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; }
+
+cd "$REPO" 2>/dev/null || exit 0
+exec 9>"$LOG.lock"
+flock -n 9 || exit 0                       # another push is already running
+[ "$(git symbolic-ref --short -q HEAD)" = main ] || exit 0
+
+if ! git fetch --quiet origin main 2>>"$LOG"; then
+	log "fetch failed (offline?) - will retry next hour"
+	exit 0
+fi
+ahead=$(git rev-list --count origin/main..main)
+behind=$(git rev-list --count main..origin/main)
+[ "$ahead" -gt 0 ] || exit 0
+if [ "$behind" -gt 0 ]; then
+	log "NOT pushed: GitHub has $behind commit(s) you don't have - run: git -C $REPO pull --rebase"
+	exit 1
+fi
+if git push --quiet origin main 2>>"$LOG"; then
+	log "pushed $ahead commit(s) ($(git rev-parse --short HEAD))"
+else
+	log "push failed - will retry next hour"
+	exit 1
+fi

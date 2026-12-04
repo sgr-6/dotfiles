@@ -1,0 +1,6 @@
+[Unit]
+Description=Push ~/dotfiles to GitHub if it has unpushed commits
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dotfiles-push
