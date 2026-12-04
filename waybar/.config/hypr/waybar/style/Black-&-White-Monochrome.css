@@ -283,32 +283,58 @@ tooltip label {
   background: transparent;
   border: none;
 }
-/* Workspaces: one number; hover shows them all */
+/* Workspaces: only the active number; hover it to see them all.
+   Collapsed buttons take no space; listing .persistent/.empty here also
+   beats the older rounded .persistent rule higher up. */
 #custom-ws_current {
   padding: 0px 8px;
   color: white;
 }
 #workspaces {
   padding: 0px;
+  margin: 0px;
 }
-#workspaces button {
+#workspaces button,
+#workspaces button.persistent,
+#workspaces button.empty {
   color: #6a6a6a;
-  padding: 0px 5px;
+  background: transparent;
+  background-image: none;
+  border: none;
   border-radius: 0px;
+  box-shadow: none;
+  outline: none;
+  margin: 0px;
+  min-height: 0px;
+  min-width: 0px;
+  font-size: 0px;
+  padding: 0px;
   animation: none;
   transition: none;
 }
 #workspaces button.active {
   color: white;
-  padding: 0px 5px;
-  border-bottom: 1px solid white;
+  box-shadow: inset 0px -2px white;
+  font-size: 13px;
+  padding: 0px 8px;
 }
-#workspaces button:hover {
-  color: black;
-  background-color: white;
+#workspaces:hover button,
+#workspaces:hover button.persistent,
+#workspaces:hover button.empty,
+#workspaces:hover button.active {
+  font-size: 13px;
   padding: 0px 5px;
-  animation: none;
-  transition: none;
+}
+#workspaces button:hover,
+#workspaces button.persistent:hover,
+#workspaces button.active:hover {
+  color: black;
+  background: white;
+  box-shadow: none;
+}
+#workspaces button label {
+  padding: 0px;
+  margin: 0px;
 }
 #clock {
   padding: 0px 8px;

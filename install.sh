@@ -131,13 +131,6 @@ say "Stowing packages from $REPO_DIR"
 cd "$REPO_DIR"
 stow --no-folding -t "$HOME" "${PACKAGES[@]}"
 
-# Auto-push of this repo: hook after each commit + hourly timer (git-autopush)
-if [ -d "$HOME/dotfiles/.git" ] && [ ! -e "$HOME/dotfiles/.git/hooks/post-commit" ]; then
-  printf '#!/bin/sh\n[ -x "$HOME/.local/bin/dotfiles-push" ] && setsid -f "$HOME/.local/bin/dotfiles-push" >/dev/null 2>&1 </dev/null\nexit 0\n' > "$HOME/dotfiles/.git/hooks/post-commit"
-  chmod 755 "$HOME/dotfiles/.git/hooks/post-commit"
-fi
-systemctl --user daemon-reload 2>/dev/null && systemctl --user enable --now dotfiles-push.timer 2>/dev/null || true
-
 if [[ "$download_wallpapers" == "yes" ]]; then
   clone_wallpapers
 fi

@@ -107,7 +107,8 @@
 	"on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'",
 	"on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
 	"persistent-workspaces": {"*": 5},
-	"format": "{id}"
+	"format": "{id}",
+	"tooltip": false
 },
 
 "group/ws": {
