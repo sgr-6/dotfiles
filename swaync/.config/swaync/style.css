@@ -327,3 +327,224 @@
     font-size: x-large;
     color: @text-color;
 }
+/* ---- Added: raw Hyprland-style quick settings (no GNOME pills) ---- */
+/* Black, thin grey lines like Hyprland window borders, small corners, tight
+   gaps, monospace lowercase. Only things that are not on the bar live here;
+   the notification list below gets the rest of the height and scrolls alone. */
+:root {
+    --notification-icon-size: 32px;
+}
+.control-center,
+.control-center > viewport,
+.control-center > viewport > box,
+.control-center > box {
+    background-color: #000000;
+}
+.control-center {
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    padding: 6px;
+    font-family: "JetBrainsMono Nerd Font";
+    font-weight: bold;
+    color: #ffffff;
+}
+* {
+    box-shadow: none;
+    text-shadow: none;
+}
+
+/* top row: screenshot, settings */
+.widget-menubar {
+    margin: 0;
+}
+.widget-menubar > .menu-button-bar button {
+    min-width: 30px;
+    min-height: 24px;
+    padding: 0 6px;
+    margin: 0 0 0 4px;
+    border-radius: 4px;
+    border: 1px solid #3a3a3a;
+    background: #000000;
+    color: #ffffff;
+    font-size: 0.85rem;
+}
+.widget-menubar > .menu-button-bar button:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #000000;
+}
+
+/* tiles */
+.widget-buttons-grid {
+    background: transparent;
+    padding: 0;
+    margin: 6px 0 0;
+}
+.widget-buttons-grid > flowbox > flowboxchild {
+    padding: 0;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button,
+.widget-buttons-grid > flowbox > flowboxchild > button label {
+    font-family: "JetBrainsMono Nerd Font";
+    font-weight: bold;
+    font-size: 0.8rem;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button {
+    min-height: 28px;
+    margin: 2px;
+    padding: 0 8px;
+    border-radius: 4px;
+    border: 1px solid #3a3a3a;
+    background: #000000;
+    color: #b0b0b0;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button label {
+    color: #b0b0b0;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button:hover {
+    border-color: #ffffff;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button:hover label {
+    color: #ffffff;
+}
+.widget-buttons-grid flowboxchild > button.toggle:checked,
+.widget-buttons-grid flowboxchild > button.active {
+    background: #ffffff;
+    border-color: #ffffff;
+}
+.widget-buttons-grid flowboxchild > button.toggle:checked label,
+.widget-buttons-grid flowboxchild > button.active label {
+    color: #000000;
+}
+.widget-buttons-grid flowboxchild > button.toggle:checked:hover,
+.widget-buttons-grid flowboxchild > button.active:hover {
+    background: #d0d0d0;
+    border-color: #d0d0d0;
+}
+
+/* "notifications  clear" */
+.widget-title {
+    background: transparent;
+    color: #8a8a8a;
+    margin: 10px 2px 4px;
+}
+.widget-title > label {
+    background: transparent;
+    color: #8a8a8a;
+    font-size: 0.8rem;
+}
+.widget-title > button {
+    min-height: 20px;
+    padding: 0 8px;
+    font-size: 0.75rem;
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+}
+.widget-title > button:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #000000;
+}
+
+/* notifications: plain black cards, thin grey line */
+.control-center .control-center-list,
+.control-center .control-center-list > row,
+.control-center .notification-group,
+.control-center .notification-row,
+.control-center .notification-row:hover,
+.control-center .notification-row:focus {
+    background: transparent;
+}
+.control-center .notification-row {
+    padding: 0;
+    margin: 0;
+}
+.control-center .notification-row .notification-background {
+    padding: 2px 0;
+    background: transparent;
+}
+.control-center .notification-row .notification-background .notification {
+    background: #000000;
+    border: 1px solid #2e2e2e;
+    border-radius: 4px;
+    padding: 2px 4px;
+    color: #ffffff;
+}
+.control-center .notification-row .notification-background .notification:hover {
+    border-color: #8a8a8a;
+}
+.control-center .notification-default-action,
+.control-center .notification-default-action:hover {
+    margin: 0;
+    padding: 5px 6px;
+    background: transparent;
+}
+.control-center .notification .summary {
+    font-size: 0.82rem;
+    font-weight: bold;
+    color: #ffffff;
+}
+.control-center .notification .body {
+    font-size: 0.76rem;
+    font-weight: normal;
+    color: #a0a0a0;
+}
+.control-center .notification .time {
+    font-size: 0.7rem;
+    font-weight: normal;
+    color: #7a7a7a;
+    margin-right: 22px;
+}
+.control-center .notification-action,
+.control-center .notification-action button,
+.control-center .notification-action label {
+    min-height: 22px;
+    padding: 2px 6px;
+    font-size: 0.75rem;
+}
+.control-center .notification .notification-action {
+    background: #000000;
+    border: 1px solid #2e2e2e;
+    border-radius: 4px;
+    color: #ffffff;
+}
+.control-center .notification .notification-action:hover {
+    background: #ffffff;
+    color: #000000;
+}
+.control-center .close-button {
+    min-width: 16px;
+    min-height: 16px;
+    padding: 0;
+    margin: 6px 6px 0 0;
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+}
+.control-center .close-button:hover {
+    background: #ffffff;
+    color: #000000;
+}
+.control-center .notification-group-headers {
+    font-size: 0.75rem;
+    color: #8a8a8a;
+    margin: 4px 4px 0;
+}
+.control-center .notification-group-headers button {
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    min-height: 18px;
+    padding: 0 6px;
+}
+.control-center .control-center-list-placeholder {
+    color: #5a5a5a;
+    opacity: 1;
+}
+.widget-title > button label {
+    font-size: 0.75rem;
+}

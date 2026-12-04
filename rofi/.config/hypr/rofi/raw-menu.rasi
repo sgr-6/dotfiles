@@ -1,0 +1,63 @@
+/* Raw menu theme for the power and screenshot menus: black, thin grey line,
+   monospace lowercase, the chosen row solid white. Matches the Waybar look. */
+* {
+    bg:      #000000;
+    fg:      #b0b0b0;
+    hi:      #ffffff;
+    line:    #3a3a3a;
+    font:    "JetBrainsMono Nerd Font Bold 11";
+    background-color: transparent;
+    text-color: @fg;
+}
+window {
+    location: center;
+    anchor: center;
+    width: 260px;
+    background-color: @bg;
+    border: 1px solid;
+    border-color: @line;
+    border-radius: 8px;
+    padding: 8px;
+}
+mainbox {
+    children: [ inputbar, listview ];
+    spacing: 6px;
+}
+inputbar {
+    children: [ prompt ];
+    padding: 2px 6px 7px 6px;
+    border: 0px 0px 1px 0px;
+    border-color: @line;
+}
+prompt {
+    text-color: @hi;
+}
+listview {
+    lines: 6;
+    columns: 1;
+    fixed-height: false;
+    dynamic: true;
+    scrollbar: false;
+    spacing: 2px;
+    cycle: true;
+}
+element {
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+element normal.normal,
+element alternate.normal,
+element normal.active,
+element alternate.active {
+    background-color: transparent;
+    text-color: @fg;
+}
+element selected.normal,
+element selected.active {
+    background-color: @hi;
+    text-color: @bg;
+}
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+}

@@ -40,3 +40,7 @@ alias l='ls -l'
 alias la='ls -a'
 alias lla='ls -la'
 alias lt='ls --tree'
+[ -f ~/.zshrc.local ] && source ~/.zshrc.local
+
+# Local user binaries
+export PATH="$HOME/.local/bin:$PATH"

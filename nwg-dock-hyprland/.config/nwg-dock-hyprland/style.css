@@ -1,40 +1,41 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
-/* nwg-dock-hyprland style - themed with system / wallust */
+/* nwg-dock-hyprland style: no panel behind the icons, only the apps show. */
 
 @import 'wallust/colors-wallust.css';
 
 window {
-    background: @background;
-    border-radius: 10px;
-    border: 1px solid @border;
+    background: transparent;
+    border: none;
+    box-shadow: none;
 }
 
 #box {
+    background: transparent;
     padding: 6px 10px;
 }
 
+/* Running app: a short white line under its icon. */
 #active {
-    border-bottom: 2px solid @button-active;
+    border-bottom: 2px solid #ffffff;
 }
 
 button, image {
     background: none;
     border-style: none;
     box-shadow: none;
-    color: @foreground;
+    color: #ffffff;
 }
 
 button {
     padding: 4px;
     margin-left: 4px;
     margin-right: 4px;
-    color: @foreground;
     border-radius: 10px;
     transition: all 0.2s ease-in-out;
 }
 
 button:hover {
-    background-color: @hovered;
+    background-color: rgba(255, 255, 255, 0.18);
     border-radius: 10px;
 }
 

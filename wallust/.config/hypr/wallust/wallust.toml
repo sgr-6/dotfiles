@@ -47,8 +47,9 @@ waybar.template = 'colors-waybar.css'
 waybar.target = '~/.config/hypr/waybar/wallust/colors-waybar.css'
 
 
-ghostty.template = 'colors-ghostty.conf'
-ghostty.target = '~/.config/ghostty/wallust.conf'
+# Ghostty is not installed; re-enable these two lines if you install it.
+#ghostty.template = 'colors-ghostty.conf'
+#ghostty.target = '~/.config/ghostty/wallust.conf'
 
 quickshell.template = 'qml_color.json'
 quickshell.target = '~/.config/quickshell/qml_color.json'

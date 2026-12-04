@@ -98,6 +98,8 @@ local startup_commands = {
   -- calls DisplayProfile.sh - so do NOT add DisplayProfile.sh here as well, or
   -- two controllers would apply layouts at the same time.
   "$HOME/.config/hypr/scripts/MonitorWatcher.sh",
+  -- Music widget on the bar (pixel visualiser + scrolling title) and its card.
+  "qs -c musiccard -n",
 }
 
 local function run_startup_commands()

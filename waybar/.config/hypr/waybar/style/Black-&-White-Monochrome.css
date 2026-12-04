@@ -18,7 +18,7 @@ window#waybar.empty #window {
   padding: 0px;
   border: 0px;
   /* Waybar scaling: adjust font-size to scale the bar */
-  font-size: 14px;
+  font-size: 13px;
 }
 
 tooltip {
@@ -41,38 +41,23 @@ tooltip label {
 .modules-right {
   background-color: black;
   color: white;
-  border-bottom: 1px;
-  border-style: solid;
-  border-color: white;
-  border-radius: 10px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  padding-right: 4px;
-  padding-left: 4px;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  padding: 0px 4px;
 }
 .modules-center {
   background-color: black;
   color: white;
-  border-bottom: 1px;
-  border-style: solid;
-  border-color: white;
-  border-radius: 10px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  padding-right: 4px;
-  padding-left: 4px;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  padding: 0px 4px;
 }
 .modules-left {
   background-color: black;
   color: white;
-  border-bottom: 1px;
-  border-style: solid;
-  border-color: white;
-  border-radius: 10px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  padding-right: 4px;
-  padding-left: 4px;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  padding: 0px 4px;
 }
 /*-----modules indv----*/
 #taskbar button,
@@ -172,16 +157,15 @@ tooltip label {
 #custom-weather.showyIcyDay,
 #custom-weather.snowyIcyNight,
 #custom-weather.sunnyDay {
-  padding-top: 4px;
-  padding-bottom: 4px;
-  padding-right: 6px;
-  padding-left: 6px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+  padding-right: 5px;
+  padding-left: 5px;
 }
 /*-----Indicators----*/
 #custom-hypridle.notactive,
 #idle_inhibitor.activated {
   color: #39ff14;
-  border-top: 8px solid rgba(0, 0, 0, 0.2);
 }
 
 #pulseaudio.muted {
@@ -234,20 +218,20 @@ tooltip label {
 #tray > .passive,
 #tray > .active,
 #tray > .needs-attention {
-  background: rgba(137, 180, 250, 0.55);
-  border-radius: 8px;
-  border: 1px solid rgba(17, 17, 27, 0.35);
+  background: transparent;
+  border-radius: 0px;
+  border: none;
   margin-left: 1px;
   margin-right: 1px;
   padding-left: 2px;
   padding-right: 2px;
-  color: rgba(17, 17, 27, 0.98);
+  color: white;
   -gtk-icon-effect: none;
 }
 
 #tray image {
   background: transparent;
-  color: rgba(17, 17, 27, 0.98);
+  color: white;
   -gtk-icon-style: symbolic;
   -gtk-icon-effect: none;
   opacity: 1;
@@ -256,4 +240,76 @@ tooltip label {
 /*-----Submap indicator (visible only while a submap is active)----*/
 #submap {
   margin-right: 8px;
+}
+
+/* ---- Added: thin flat bar, music slot, clipboard, quick settings pill, workspaces ---- */
+/* Music: Waybar keeps an empty slot; Quickshell (~/.config/quickshell/musiccard)
+   draws the ribbon and the scrolling title on top of it. */
+#custom-nowplaying {
+  min-width: 230px;
+  padding: 0px;
+  margin: 0px;
+}
+#custom-clipboard {
+  padding: 0px 6px;
+}
+/* Fan (FanStatus.sh): RPM in auto, bold MAX when fan-guard boosts */
+#custom-fan {
+  padding: 0px 6px;
+}
+#custom-fan.max {
+  font-weight: bold;
+}
+#custom-fan.guard-off,
+#custom-fan.off {
+  opacity: 0.5;
+}
+#quicksettings {
+  background-color: black;
+  border-radius: 8px;
+  padding: 0px 2px;
+  margin: 0px 2px;
+}
+#quicksettings:hover {
+  background-color: white;
+}
+#quicksettings:hover label {
+  color: black;
+}
+#network.qs,
+#bluetooth.qs {
+  padding: 0px 5px;
+  margin: 0px;
+  background: transparent;
+  border: none;
+}
+/* Workspaces: one number; hover shows them all */
+#custom-ws_current {
+  padding: 0px 8px;
+  color: white;
+}
+#workspaces {
+  padding: 0px;
+}
+#workspaces button {
+  color: #6a6a6a;
+  padding: 0px 5px;
+  border-radius: 0px;
+  animation: none;
+  transition: none;
+}
+#workspaces button.active {
+  color: white;
+  padding: 0px 5px;
+  border-bottom: 1px solid white;
+}
+#workspaces button:hover {
+  color: black;
+  background-color: white;
+  padding: 0px 5px;
+  animation: none;
+  transition: none;
+}
+#clock {
+  padding: 0px 8px;
 }

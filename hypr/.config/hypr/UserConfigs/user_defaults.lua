@@ -15,3 +15,6 @@ KOOLDOTS_DEFAULTS = KOOLDOTS_DEFAULTS or {}
 -- KOOLDOTS_DEFAULTS.term = "kitty"
 -- KOOLDOTS_DEFAULTS.files = "thunar"
 -- KOOLDOTS_DEFAULTS.search_engine = "https://duckduckgo.com/?q={}"
+
+-- Thunar is not installed; use GNOME Files (Nautilus) for Super+E.
+KOOLDOTS_DEFAULTS.files = "nautilus"

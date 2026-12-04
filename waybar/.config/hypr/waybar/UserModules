@@ -6,5 +6,117 @@
 /* IMPORTANT, be mindful with , or ". else waybar will not start */
 
 {
+"custom/nowplaying": {
+	"exec": "$HOME/.config/hypr/UserScripts/NowPlaying.py",
+	"return-type": "json",
+	"format": "{}",
+	"escape": false,
+	"tooltip": true,
+	"on-click": "$HOME/.config/hypr/UserScripts/MusicCard.sh",
+	"on-click-right": "playerctl play-pause",
+	"on-click-middle": "playerctl play-pause",
+	"on-scroll-up": "playerctl previous",
+	"on-scroll-down": "playerctl next"
+},
 
+"custom/fan": {
+	"exec": "$HOME/.config/hypr/UserScripts/FanStatus.sh",
+	"return-type": "json",
+	"interval": 5,
+	"format": "{}",
+	"tooltip": true,
+	"on-click": "$HOME/.config/hypr/UserScripts/FanStatus.sh --notify"
+},
+
+"custom/clipboard": {
+	"format": "󰅇",
+	"tooltip": true,
+	"tooltip-format": "Clipboard history\nAlt+Del in the list clears it",
+	"on-click": "$HOME/.config/hypr/scripts/ClipManager.sh"
+},
+
+"network#qs": {
+	"format": "{icon}",
+	"format-wifi": "{icon}",
+	"format-ethernet": "󰌘",
+	"format-disconnected": "󰤮",
+	"format-disabled": "󰤮",
+	"format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+	"tooltip-format-wifi": "{essid} {signalStrength}%",
+	"tooltip-format-disconnected": "Wi-Fi disconnected",
+	"on-click": "swaync-client -t -sw"
+},
+
+"bluetooth#qs": {
+	"format": "󰂯",
+	"format-disabled": "",
+	"format-off": "",
+	"format-connected": "󰂱",
+	"tooltip-format": "Bluetooth on",
+	"tooltip-format-connected": "{device_enumerate}",
+	"tooltip-format-enumerate-connected": "{device_alias}",
+	"on-click": "swaync-client -t -sw"
+},
+
+"pulseaudio#qs": {
+	"format": "{icon}",
+	"format-muted": "󰖁",
+	"format-icons": {"default": ["󰕿", "󰖀", "󰕾"], "headphone": "󰋋"},
+	"tooltip-format": "Volume {volume}%",
+	"scroll-step": 5.0,
+	"on-click": "swaync-client -t -sw",
+	"on-click-right": "$HOME/.config/hypr/scripts/Volume.sh --toggle"
+},
+
+"battery#qs": {
+	"format": "{icon} {capacity}%",
+	"format-charging": "󰂄 {capacity}%",
+	"format-plugged": "󰚥 {capacity}%",
+	"format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+	"states": {"warning": 30, "critical": 15},
+	"tooltip-format": "{timeTo}",
+	"on-click": "swaync-client -t -sw"
+},
+
+"group/quicksettings": {
+	"orientation": "horizontal",
+	"modules": ["network#qs", "bluetooth#qs"]
+},
+
+"clock#simple": {
+	"interval": 60,
+	"format": "{:%I:%M %p}",
+	"tooltip-format": "{:%A, %d %B %Y}"
+},
+
+"custom/ws_current": {
+	"exec": "$HOME/.config/hypr/UserScripts/WsCurrent.sh",
+	"return-type": "json",
+	"format": "{}",
+	"restart-interval": 5,
+	"on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'",
+	"on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+},
+
+"hyprland/workspaces#min": {
+	"all-outputs": true,
+	"sort-by-number": true,
+	"show-special": false,
+	"disable-scroll": true,
+	"on-click": "activate",
+	"on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'",
+	"on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+	"persistent-workspaces": {"*": 5},
+	"format": "{id}"
+},
+
+"group/ws": {
+	"orientation": "inherit",
+	"drawer": {
+		"transition-duration": 250,
+		"children-class": "ws-list",
+		"transition-left-to-right": true
+	},
+	"modules": ["custom/ws_current", "hyprland/workspaces#min"]
+}
 }

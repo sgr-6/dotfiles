@@ -138,3 +138,16 @@ bind(
   exec_cmd("$HOME/.config/hypr/scripts/DisplayProfile.sh -- Work"),
   { description = "Display layouts: apply the layout named Work" }
 )
+
+-- =============================================================================
+-- POWER MENU (wlogout removed; rofi menu instead)
+-- =============================================================================
+unbind("CTRL ALT", "P")
+bind("CTRL ALT", "P", exec_cmd("$HOME/.config/hypr/UserScripts/RofiPower.sh"), { description = "powermenu" })
+unbind("SUPER CTRL", "W")        -- was: wlogout theme selector
+unbind("SUPER CTRL SHIFT", "W")  -- was: wlogout dynamic wallpaper selector
+
+-- =============================================================================
+-- SCREENSHOT MENU (plain Print, like GNOME; KooL only bound Print with modifiers)
+-- =============================================================================
+bind("", "Print", exec_cmd("$HOME/.config/hypr/UserScripts/ScreenshotMenu.sh"), { description = "screenshot menu" })
