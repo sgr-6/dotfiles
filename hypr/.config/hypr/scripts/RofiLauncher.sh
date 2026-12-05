@@ -17,4 +17,5 @@ if [ -x "$SCRIPTSDIR/RofiFocusedWallpaperLink.sh" ]; then
   "$SCRIPTSDIR/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
 fi
 
-exec rofi -show drun -modi drun,filebrowser,run,window -config "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config.rasi"
+# Apps only: the files / run / window modes are left out on purpose.
+exec rofi -show drun -modi drun -config "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config.rasi"

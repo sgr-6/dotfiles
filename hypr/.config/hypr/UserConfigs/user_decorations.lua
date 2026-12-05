@@ -31,7 +31,9 @@ hl.config({
 
 hl.config({
   decoration = {
-    rounding = 10,
+    -- square corners on every window (user: "square all"), matching the
+    -- square black-and-white bar menus and GNOME Settings (Hypr-BW)
+    rounding = 0,
     active_opacity = 1.0,
     inactive_opacity = 0.95,
     fullscreen_opacity = 1.0,
@@ -70,3 +72,11 @@ hl.config({
     },
   },
 })
+
+-- No endless border-gradient rotation. KooL's default animation set loops
+-- "borderangle" forever, which makes Hyprland redraw the whole screen at the
+-- full 144 Hz even when nothing changes (about 8% of a CPU core at idle, and
+-- more battery). The borders here are one flat colour, so the rotation was
+-- never visible anyway. Every other animation is unchanged. This file loads
+-- after lua/animations.lua, so it overrides the default.
+hl.animation({ leaf = "borderangle", enabled = false })

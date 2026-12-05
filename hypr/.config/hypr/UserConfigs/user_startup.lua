@@ -89,6 +89,10 @@ local exec_once = user_startup_helper.exec_once
 
 -- Add custom startup commands:
 local startup_commands = {
+  -- GNOME Keyring: GDM's PAM starts and unlocks the daemon, but only
+  -- gnome-session registers its Secret Service. Without this, Electron apps
+  -- (Claude, VS Code, Chrome) find no keyring and lose their logins.
+  "dbus-update-activation-environment --systemd --all; gnome-keyring-daemon --start --components=secrets",
   -- "kdeconnect-app",
   -- "blueman-applet",
   -- "$HOME/.config/hypr/UserScripts/RainbowBorders.sh",

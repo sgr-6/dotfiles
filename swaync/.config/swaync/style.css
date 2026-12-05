@@ -19,7 +19,7 @@
 .control-center .notification-row:hover {
     opacity: 1;
     background: @noti-bg;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .notification-row {
@@ -30,14 +30,14 @@
 	/*color: @text-color;*/
     background: @noti-bg;
     padding: 3px 10px 3px 6px;
-    border-radius: 10px;
+    border-radius: 0px;
     border: 2px solid @noti-border-color;
 }
 
 .notification-default-action {
     margin: 0;
     padding: 0;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .close-button {
@@ -45,7 +45,7 @@
     color: @noti-bg;
     text-shadow: none;
     padding: 0;
-    border-radius: 10px;
+    border-radius: 0px;
     margin-top: 5px;
     margin-right: 5px;
 }
@@ -61,7 +61,7 @@
 .notification-action {
     border: 1px solid @noti-border-color;
     border-top: none;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 
@@ -73,7 +73,7 @@
 
 
 .notification-default-action {
-    border-radius: 10px;
+    border-radius: 0px;
     margin: 5px;
 }
 
@@ -101,7 +101,7 @@
     color: @text-color;
     caret-color: @text-color;
     border: 1px solid @noti-border-color;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .inline-reply-button {
@@ -109,7 +109,7 @@
     margin-left: 4px;
     background: @noti-bg;
     border: 1px solid @noti-border-color;
-    border-radius: 10px;
+    border-radius: 0px;
     color: @text-color;
 }
 
@@ -126,7 +126,7 @@
 .body-image {
     margin-top: 6px;
     color: @text-color;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .summary {
@@ -158,7 +158,7 @@
     background: @noti-bg;
     border: 1px solid @noti-border-color;
 	color: @text-color;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .control-center-list {
@@ -183,13 +183,13 @@
     padding: 3px 6px;
     margin: 5px;
     font-size: 1rem;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .widget-title>button {
     font-size: 0.75rem;
     color: @text-color;
-    border-radius: 10px;
+    border-radius: 0px;
 	background: transparent;
 	border: 0.5px solid @noti-border-color;
 }
@@ -204,13 +204,13 @@
     background: @noti-bg-alt;
     padding: 3px 6px;
     margin: 5px;
-    border-radius: 10px;
+    border-radius: 0px;
     font-size: 0.5rem;
     color: @noti-border-color;
 }
 
 .widget-dnd>switch {
-    border-radius: 10px;
+    border-radius: 0px;
     border: 1px solid #7aa2f7;
     background: @noti-border-color;
 }
@@ -222,12 +222,12 @@
 
 .widget-dnd>switch slider {
     background: @noti-bg;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .widget-dnd>switch:checked slider {
     background: @noti-bg;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .widget-label {
@@ -244,11 +244,11 @@
     background: @noti-bg;
     padding: 3px 6px;
     margin: 5px;
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .widget-mpris > box > button {
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 .widget-mpris-player {
@@ -270,14 +270,14 @@
 	color: @noti-border-color;
     padding: 2px;
     margin: 5px;
-    border-radius: 10px;
+    border-radius: 0px;
     background: @noti-bg-alt;
 }
 
 .widget-buttons-grid>flowbox>flowboxchild>button {
     margin: 1px;
     background: @noti-bg;
-    border-radius: 10px;
+    border-radius: 0px;
     color: @text-color;
 }
 
@@ -301,7 +301,7 @@
     background: @noti-bg-alt;
     padding: 2px;
     margin: 10px 10px 5px 10px;
-    border-radius: 10px;
+    border-radius: 0px;
     font-size: x-large;
     color: @text-color;
 }
@@ -315,7 +315,7 @@
     background-color: @noti-bg;
     padding: 4px 8px 8px;
     margin: 0 8px 8px;
-    border-radius: 10px;
+    border-radius: 0px;
 	color: @text-color;
 }
 
@@ -323,7 +323,7 @@
     background: @noti-bg-alt;
     padding: 5px;
     margin: 10px 10px 5px 10px;
-    border-radius: 10px;
+    border-radius: 0px;
     font-size: x-large;
     color: @text-color;
 }
@@ -342,8 +342,8 @@
 }
 .control-center {
     border: 1px solid #3a3a3a;
-    border-radius: 8px;
-    padding: 6px;
+    border-radius: 0px;
+    padding: 10px;
     font-family: "JetBrainsMono Nerd Font";
     font-weight: bold;
     color: #ffffff;
@@ -353,8 +353,22 @@
     text-shadow: none;
 }
 
+/* One edge for everything: the panel's 10 px padding plus a 2 px side margin
+   on every part (the tiles' own margin), so all left and right edges line up
+   12 px in. swaync's packaged CSS gives every .widget 8 px margin + 8 px
+   padding, which indented each part differently; reset that here. */
+.widget {
+    margin: 0;
+    padding: 0;
+}
+
 /* top row: screenshot, settings */
 .widget-menubar {
+    margin: 0 2px;
+    padding: 0;
+}
+.widget-menubar > .menu-button-bar > .start,
+.widget-menubar > .menu-button-bar > .end {
     margin: 0;
 }
 .widget-menubar > .menu-button-bar button {
@@ -362,7 +376,7 @@
     min-height: 24px;
     padding: 0 6px;
     margin: 0 0 0 4px;
-    border-radius: 4px;
+    border-radius: 0px;
     border: 1px solid #3a3a3a;
     background: #000000;
     color: #ffffff;
@@ -393,7 +407,7 @@
     min-height: 28px;
     margin: 2px;
     padding: 0 8px;
-    border-radius: 4px;
+    border-radius: 0px;
     border: 1px solid #3a3a3a;
     background: #000000;
     color: #b0b0b0;
@@ -427,6 +441,7 @@
     background: transparent;
     color: #8a8a8a;
     margin: 10px 2px 4px;
+    padding: 0;
 }
 .widget-title > label {
     background: transparent;
@@ -440,7 +455,7 @@
     background: #000000;
     color: #ffffff;
     border: 1px solid #3a3a3a;
-    border-radius: 4px;
+    border-radius: 0px;
 }
 .widget-title > button:hover {
     background: #ffffff;
@@ -468,7 +483,7 @@
 .control-center .notification-row .notification-background .notification {
     background: #000000;
     border: 1px solid #2e2e2e;
-    border-radius: 4px;
+    border-radius: 0px;
     padding: 2px 4px;
     color: #ffffff;
 }
@@ -507,7 +522,7 @@
 .control-center .notification .notification-action {
     background: #000000;
     border: 1px solid #2e2e2e;
-    border-radius: 4px;
+    border-radius: 0px;
     color: #ffffff;
 }
 .control-center .notification .notification-action:hover {
@@ -522,7 +537,7 @@
     background: #000000;
     color: #ffffff;
     border: 1px solid #3a3a3a;
-    border-radius: 4px;
+    border-radius: 0px;
 }
 .control-center .close-button:hover {
     background: #ffffff;
@@ -537,7 +552,7 @@
     background: #000000;
     color: #ffffff;
     border: 1px solid #3a3a3a;
-    border-radius: 4px;
+    border-radius: 0px;
     min-height: 18px;
     padding: 0 6px;
 }
@@ -547,4 +562,93 @@
 }
 .widget-title > button label {
     font-size: 0.75rem;
+}
+
+/* ---- Added: popups (volume, brightness, etc.) in the same black & white look ---- */
+/* 6 px down and 8 px in: the popup's border lands on the same lines as the
+   bar's box and the quick settings panel (x 1911, y 35 on this screen) */
+.floating-notifications .notification-row .notification-background {
+    padding: 6px 8px;
+    background: transparent;
+}
+.floating-notifications .notification-row .notification-background .notification {
+    background: #000000;
+    border: 1px solid #3a3a3a;
+    border-radius: 0px;
+    padding: 2px 4px;
+    color: #ffffff;
+    box-shadow: none;
+}
+.floating-notifications .notification-default-action,
+.floating-notifications .notification-default-action:hover {
+    margin: 0;
+    padding: 6px 8px;
+    background: transparent;
+}
+.floating-notifications .notification .summary {
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: #ffffff;
+}
+.floating-notifications .notification .body {
+    font-size: 0.8rem;
+    font-weight: normal;
+    color: #b0b0b0;
+}
+.floating-notifications .notification .time {
+    font-size: 0.7rem;
+    font-weight: normal;
+    color: #7a7a7a;
+}
+.floating-notifications progressbar,
+.floating-notifications progressbar trough,
+.control-center progressbar,
+.control-center progressbar trough {
+    min-height: 4px;
+    border-radius: 0px;
+    border: none;
+    background: #333333;
+}
+.floating-notifications progressbar progress,
+.control-center progressbar progress {
+    min-height: 4px;
+    border-radius: 0px;
+    border: none;
+    background: #ffffff;
+}
+/* volume/brightness icons are coloured pictures: show them in grey */
+.floating-notifications .notification.low .image,
+.control-center .notification.low .image {
+    filter: grayscale(1) brightness(1.4);
+}
+.floating-notifications .notification .notification-action {
+    background: #000000;
+    border: 1px solid #3a3a3a;
+    border-radius: 0px;
+    color: #ffffff;
+}
+.floating-notifications .notification .notification-action:hover {
+    background: #ffffff;
+    color: #000000;
+}
+.floating-notifications .close-button {
+    min-width: 16px;
+    min-height: 16px;
+    padding: 0;
+    margin: 6px 6px 0 0;
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid #3a3a3a;
+    border-radius: 0px;
+}
+.floating-notifications .close-button:hover {
+    background: #ffffff;
+    color: #000000;
+}
+
+/* grouped notifications: headers on the same 12 px edge as the cards
+   (the list rows already sit 2 px in) */
+.control-center .notification-group .notification-group-headers,
+.control-center .notification-group .notification-group-buttons {
+    margin: 0;
 }

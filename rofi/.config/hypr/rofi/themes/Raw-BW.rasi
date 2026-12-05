@@ -1,0 +1,78 @@
+/* Raw black and white version of KooL_style-4, for every menu that loads
+   config.rasi: the app launcher, clipboard, layout picker, keybinds, emoji...
+   Same layout as style 4; only the colours change, to match raw-menu.rasi
+   (power, screenshot and fan menus) and the Waybar look: black, thin grey
+   lines, grey text, the chosen row solid white with black text.
+   The wallpaper (wallust) colours that style 4 loads are replaced here, so a
+   wallpaper change no longer recolours the menus. */
+
+@theme "~/.config/hypr/rofi/themes/KooL_style-4.rasi"
+
+* {
+    background:                  #000000;
+    background-alt:              #101010;
+    foreground:                  #b0b0b0;
+    selected:                    #ffffff;
+    active:                      #ffffff;
+    urgent:                      #ffffff;
+    color0:                      #101010;
+
+    border-color:                #3a3a3a;
+    handle-color:                #ffffff;
+    background-color:            #000000;
+    foreground-color:            #b0b0b0;
+    alternate-background:        #101010;
+    normal-background:           #000000;
+    normal-foreground:           #b0b0b0;
+    urgent-background:           #ffffff;
+    urgent-foreground:           #000000;
+    active-background:           #000000;
+    active-foreground:           #ffffff;
+    selected-normal-background:  #ffffff;
+    selected-normal-foreground:  #000000;
+    selected-urgent-background:  #ffffff;
+    selected-urgent-foreground:  #000000;
+    selected-active-background:  #ffffff;
+    selected-active-foreground:  #000000;
+    alternate-normal-background: #000000;
+    alternate-normal-foreground: #b0b0b0;
+    alternate-urgent-background: #ffffff;
+    alternate-urgent-foreground: #000000;
+    alternate-active-background: #000000;
+    alternate-active-foreground: #ffffff;
+}
+
+window {
+    border:                      1px solid;
+    border-color:                #3a3a3a;
+    border-radius:               0px;
+}
+listview {
+    border:                      1px;
+    border-color:                #3a3a3a;
+}
+element,
+button,
+button selected {
+    border-radius:               0px;
+}
+button selected {
+    border:                      0px;
+}
+/* plain glyph instead of the colour 🔎 emoji */
+textbox-prompt-colon {
+    str:                         "";
+    text-color:                  #ffffff;
+}
+entry {
+    placeholder:                 "search";
+}
+/* square corners on every part (style 4 rounds most of them) */
+window, mainbox, custombox, inputbar, entry, listview, scrollbar, element,
+mode-switcher, button, button selected, message, textbox, error-message {
+    border-radius:               0px;
+}
+/* no side column of mode tabs (apps / files / term / window): just the list */
+custombox {
+    children:                    [ "listview" ];
+}

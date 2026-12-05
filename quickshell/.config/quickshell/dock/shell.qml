@@ -193,13 +193,13 @@ ShellRoot {
         implicitWidth: Math.max(170, menuCol.implicitWidth + 12)
         implicitHeight: menuCol.implicitHeight + 12
 
-        // Same look as the bar and panel: black, 1px white border, radius 10.
+        // Same look as the bar and panel: black, 1px border, square corners.
         Rectangle {
             anchors.fill: parent
             color: "black"
             border.color: "white"
             border.width: 1
-            radius: 10
+            radius: 0
 
             Column {
                 id: menuCol
@@ -226,7 +226,7 @@ ShellRoot {
                         Rectangle {          // hover: white row, black text
                             anchors.fill: parent
                             visible: rowItem.clickable && rowMa.containsMouse
-                            radius: 6
+                            radius: 0
                             color: "white"
                         }
                         Text {
@@ -297,7 +297,7 @@ ShellRoot {
                     Rectangle {
                         anchors.fill: parent
                         anchors.bottomMargin: 8
-                        radius: 8
+                        radius: 0
                         color: ma.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
                     }
                     Image {
@@ -338,7 +338,7 @@ ShellRoot {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 3
-                        height: 3; radius: 2
+                        height: 3; radius: 0
                         width: cell.allMinimized ? 4 : (cell.focused ? 18 : 8)
                         color: "white"
                         Behavior on width { NumberAnimation { duration: 120 } }
@@ -365,7 +365,7 @@ ShellRoot {
                 Rectangle {
                     anchors.fill: parent
                     anchors.bottomMargin: 8
-                    radius: 8
+                    radius: 0
                     color: lma.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
                 }
                 Text {
