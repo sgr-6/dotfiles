@@ -58,13 +58,14 @@ chmod +x install.sh
 ```bash
 stow --no-folding -t "$HOME" hypr waybar wallust rofi kitty wallpaper \
   btop cava fastfetch starship opencode ghostty swaync quickshell yazi \
-  wlogout swappy qt5ct qt6ct kvantum nwg-dock-hyprland waybar-weather zsh
+  wlogout swappy qt5ct qt6ct kvantum nwg-dock-hyprland waybar-weather zsh \
+  git-autopush
 ```
 
-To clone the KooL wallpaper collection at the same time:
+When run in a terminal, `install.sh` asks whether to download the KooL Wallpaper-Bank (about 880 MB). Skip the prompt with `--with-wallpapers` or `--no-wallpapers`:
 
 ```bash
-./install.sh --with-wallpapers
+./install.sh --with-wallpapers   # or --no-wallpapers
 ```
 
 Or clone it manually:
@@ -138,6 +139,7 @@ Press `SUPER + H` for the hint window or `SUPER + SHIFT + K` for the searchable 
 | `swappy`, `qt5ct`, `qt6ct`, `kvantum`, `nwg-dock-hyprland`, `waybar-weather` | `~/.config/*` |
 | `opencode` | `~/.config/opencode/opencode.jsonc` |
 | `zsh` | `~/.zshrc`, `~/.zprofile` |
+| `git-autopush` | `~/.local/bin/dotfiles-push` (pushes unpushed `main` commits of `~/dotfiles`; never force-pushes, logs to `~/.local/state/dotfiles-push.log`) |
 | `gnome/dconf.ini` | Optional GNOME settings export |
 | `pkglist.txt` | Installed package reference |
 
