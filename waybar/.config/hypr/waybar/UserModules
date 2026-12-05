@@ -23,9 +23,10 @@
 	"exec": "$HOME/.config/hypr/UserScripts/FanStatus.sh",
 	"return-type": "json",
 	"interval": 5,
+	"signal": 11,
 	"format": "{}",
 	"tooltip": true,
-	"on-click": "$HOME/.config/hypr/UserScripts/FanStatus.sh --notify"
+	"on-click": "$HOME/.config/hypr/UserScripts/FanStatus.sh --menu"
 },
 
 "custom/clipboard": {
