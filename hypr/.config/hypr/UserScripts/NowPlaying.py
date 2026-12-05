@@ -4,8 +4,9 @@
 Waybar can only draw text, so the real widget (pixel ribbon visualiser and
 smoothly scrolling title, modelled on GNOME's Now Playing Card) is drawn by
 Quickshell (~/.config/quickshell/musiccard) right on top of this slot.
-This script only tells Waybar when to keep the slot open: while any player
-has a track (playing or paused). With nothing open the slot disappears.
+This script only tells Waybar how wide the slot is: full width while any
+player has a track (playing or paused), and a narrow "idle" slot for the
+resting visualiser when nothing is playing.
 """
 import json, signal, subprocess, sys, time
 
@@ -33,7 +34,7 @@ def main():
     last = None
     while True:
         line = json.dumps({"text": " ", "class": "open"} if has_track()
-                          else {"text": "", "class": "none"})
+                          else {"text": " ", "class": "idle"})
         if line != last:
             print(line, flush=True)
             last = line

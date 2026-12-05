@@ -25,6 +25,8 @@ ShellRoot {
     readonly property int slotX: 13
     readonly property int slotY: 4
     readonly property int slotW: 230
+    // nothing playing: only the ribbon (56) + margins, matches Waybar's .idle slot
+    readonly property int idleW: 68
     readonly property int slotH: 24
 
     // Playing player first, otherwise the first one with a title.
@@ -85,7 +87,8 @@ ShellRoot {
     // ---------- bar widget ----------
     PanelWindow {
         id: barWin
-        visible: root.player !== null && !root.fullscreen
+        // Always shown (the ribbon rests when nothing plays), except fullscreen.
+        visible: !root.fullscreen
         anchors { top: true; left: true }
         margins { top: root.slotY; left: root.slotX }
         exclusionMode: ExclusionMode.Ignore
@@ -93,7 +96,7 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "musicbar"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        implicitWidth: root.slotW
+        implicitWidth: root.player !== null ? root.slotW : root.idleW
         implicitHeight: root.slotH
         color: "transparent"
 
@@ -169,6 +172,7 @@ ShellRoot {
 
                 Item {
                     id: titleBox
+                    visible: root.player !== null
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true

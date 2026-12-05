@@ -250,6 +250,10 @@ tooltip label {
   padding: 0px;
   margin: 0px;
 }
+/* nothing playing: only the resting visualiser (Quickshell idleW = 68) */
+#custom-nowplaying.idle {
+  min-width: 68px;
+}
 #custom-clipboard {
   padding: 0px 6px;
 }

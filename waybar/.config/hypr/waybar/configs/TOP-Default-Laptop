@@ -26,7 +26,6 @@
 "modules-left": [
 	"custom/nowplaying",
 	"custom/hypr_layout",
-	"hyprland/window",
 	],
 
 "modules-center": [
