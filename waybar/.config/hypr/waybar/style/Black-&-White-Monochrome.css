@@ -23,40 +23,38 @@ window#waybar.empty #window {
 
 tooltip {
   color: white;
-  background: #1e1e2e;
-  opacity: 0.8;
-  border-radius: 10px;
-  border-width: 2px;
-  border-style: solid;
-  border-color: white;
+  background: black;
+  border-radius: 0px;
+  border: 1px solid #3a3a3a;
 }
 
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
 tooltip label {
-  color: #cdd6f4;
+  color: white;
   /* Waybar scaling: adjust tooltip label font-size to scale the bar */
-  font-size: 14px;
+  font-size: 13px;
+  padding: 2px 4px;
 }
 /*-----module groups----*/
 .modules-right {
   background-color: black;
   color: white;
   border: 1px solid #2e2e2e;
-  border-radius: 8px;
+  border-radius: 0px;
   padding: 0px 4px;
 }
 .modules-center {
   background-color: black;
   color: white;
   border: 1px solid #2e2e2e;
-  border-radius: 8px;
+  border-radius: 0px;
   padding: 0px 4px;
 }
 .modules-left {
   background-color: black;
   color: white;
   border: 1px solid #2e2e2e;
-  border-radius: 8px;
+  border-radius: 0px;
   padding: 0px 4px;
 }
 /*-----modules indv----*/
@@ -66,7 +64,7 @@ tooltip label {
   box-shadow: none;
   text-shadow: none;
   padding: 0px;
-  border-radius: 9px;
+  border-radius: 0px;
   padding-left: 4px;
   padding-right: 4px;
   animation: gradient_f 20s ease-in infinite;
@@ -92,7 +90,7 @@ tooltip label {
 }
 
 #workspaces button.persistent {
-  border-radius: 10px;
+  border-radius: 0px;
 }
 
 #backlight,
@@ -163,13 +161,15 @@ tooltip label {
   padding-left: 5px;
 }
 /*-----Indicators----*/
-#custom-hypridle.notactive,
-#idle_inhibitor.activated {
-  color: #39ff14;
-}
-
+#idle_inhibitor,
+#custom-nightlight.off,
 #pulseaudio.muted {
-  color: #cc3436;
+  color: #7a7a7a;
+}
+#custom-hypridle.notactive,
+#idle_inhibitor.activated,
+#custom-nightlight.on {
+  color: white;
 }
 #temperature.critical {
   color: red;
@@ -204,13 +204,13 @@ tooltip label {
 #pulseaudio-slider trough {
   min-width: 80px;
   min-height: 5px;
-  border-radius: 5px;
+  border-radius: 0px;
 }
 
 #backlight-slider highlight,
 #pulseaudio-slider highlight {
   min-height: 10px;
-  border-radius: 5px;
+  border-radius: 0px;
 }
 
 /* --- tray readability override (global) --- */
@@ -268,11 +268,15 @@ tooltip label {
 #custom-fan.off {
   opacity: 0.5;
 }
+/* Hover pill: 3 px clear of the box's top and bottom border, so it reads as
+   a small white pill and not a bar-tall block. */
 #quicksettings {
   background-color: black;
-  border-radius: 8px;
+  border-radius: 0px;
   padding: 0px 2px;
-  margin: 0px 2px;
+  /* 1 px more below: the Wi-Fi glyph sits half a pixel high in the bar,
+     so this keeps it exactly centred in the pill */
+  margin: 3px 1px 4px 1px;
 }
 #quicksettings:hover {
   background-color: white;
@@ -282,7 +286,8 @@ tooltip label {
 }
 #network.qs,
 #bluetooth.qs {
-  padding: 0px 5px;
+  /* the glyphs spill 4 px right of their cell; shift 2 px to centre them */
+  padding: 0px 7px 0px 3px;
   margin: 0px;
   background: transparent;
   border: none;
@@ -318,9 +323,9 @@ tooltip label {
 }
 #workspaces button.active {
   color: white;
-  box-shadow: inset 0px -2px white;
+  box-shadow: none;
   font-size: 13px;
-  padding: 0px 8px;
+  padding: 0px 6px;
 }
 #workspaces:hover button,
 #workspaces:hover button.persistent,
@@ -341,5 +346,19 @@ tooltip label {
   margin: 0px;
 }
 #clock {
-  padding: 0px 8px;
+  padding: 0px 6px;
+}
+/* Even spacing, measured on screen: 11 px inside each box edge, about 14 px
+   between items. Some Nerd Font icons (eye, power) are wider than their
+   character cell and spill into the padding on the right, so those get more. */
+#idle_inhibitor {
+  padding: 0px 13px 0px 6px;
+}
+#custom-power {
+  padding: 0px 10px 0px 5px;
+}
+/* the Wi-Fi glyph is shifted 2 px left inside its pill; give the moon 2 px
+   more on its right so both gaps beside the pill stay equal */
+#custom-nightlight {
+  padding: 1px 7px 1px 5px;
 }

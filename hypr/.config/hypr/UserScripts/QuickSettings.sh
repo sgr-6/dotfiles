@@ -56,6 +56,7 @@ case "$1" in
           setsid -f /usr/libexec/gsd-rfkill >/dev/null 2>&1 </dev/null
           sleep 0.5
         fi
-        setsid env XDG_CURRENT_DESKTOP=GNOME gnome-control-center ${2:+"$2"} >/dev/null 2>&1 & ;;
+        # GTK_THEME=Hypr-BW (~/.themes/Hypr-BW): the black-and-white look, only here
+        setsid env XDG_CURRENT_DESKTOP=GNOME GTK_THEME=Hypr-BW gnome-control-center ${2:+"$2"} >/dev/null 2>&1 & ;;
   *) echo "usage: $0 get|toggle <tile> | open [page]" >&2; exit 1 ;;
 esac

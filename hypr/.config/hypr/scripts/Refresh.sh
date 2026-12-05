@@ -29,7 +29,14 @@ if command -v ags >/dev/null 2>&1; then
 fi
 
 # quit quickshell & relaunch quickshell
-pkill qs && qs --log-rules "$QS_TEXTINPUT_LOG_RULE" &
+# Changed: plain `qs` has no default config here, so it started nothing and the
+# overview, window switcher, music widget and dock stayed dead after a refresh.
+# Restart exactly the Quickshell programs that run at login (dock starts hidden).
+pkill qs && sleep 0.3
+setsid -f qs --log-rules "$QS_TEXTINPUT_LOG_RULE" -c overview -n >/dev/null 2>&1 </dev/null
+setsid -f qs --log-rules "$QS_TEXTINPUT_LOG_RULE" -p "$HOME/.config/quickshell/qs-hyprview" -n >/dev/null 2>&1 </dev/null
+setsid -f qs -c musiccard -n >/dev/null 2>&1 </dev/null
+setsid -f qs -c dock -n >/dev/null 2>&1 </dev/null
 
 # some process to kill (exclude waybar and swaync to avoid restart loops)
 for pid in $(pidof rofi ags swaybg); do

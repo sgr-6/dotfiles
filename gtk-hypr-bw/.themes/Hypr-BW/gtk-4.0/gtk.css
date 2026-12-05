@@ -1,0 +1,77 @@
+/* Hypr-BW: the black-and-white look of the Hyprland bar, menus and panel,
+   for libadwaita apps (GNOME Settings) opened from Hyprland.
+   Loaded only through GTK_THEME=Hypr-BW (UserScripts/QuickSettings.sh), so the
+   GNOME session keeps its normal look. Colours: black, white, greys #0c0c0c /
+   #2e2e2e / #3a3a3a; the accent is white with black text. */
+/* With GTK_THEME set, libadwaita stops loading its own stylesheet, so load
+   it here first and only change colours on top of it. */
+@import url("resource:///org/gnome/Adwaita/styles/gtk.css");
+
+:root {
+    --accent-bg-color: #ffffff;
+    --accent-fg-color: #000000;
+    --accent-color: #ffffff;
+
+    --window-bg-color: #000000;
+    --window-fg-color: #ffffff;
+    --view-bg-color: #000000;
+    --view-fg-color: #ffffff;
+
+    --headerbar-bg-color: #000000;
+    --headerbar-fg-color: #ffffff;
+    --headerbar-border-color: #3a3a3a;
+    --headerbar-backdrop-color: #000000;
+    --headerbar-shade-color: #2e2e2e;
+    --headerbar-darker-shade-color: #2e2e2e;
+
+    --sidebar-bg-color: #000000;
+    --sidebar-fg-color: #ffffff;
+    --sidebar-backdrop-color: #000000;
+    --sidebar-border-color: #2e2e2e;
+    --sidebar-shade-color: #2e2e2e;
+    --secondary-sidebar-bg-color: #000000;
+    --secondary-sidebar-fg-color: #ffffff;
+    --secondary-sidebar-backdrop-color: #000000;
+    --secondary-sidebar-border-color: #2e2e2e;
+    --secondary-sidebar-shade-color: #2e2e2e;
+
+    --card-bg-color: #0c0c0c;
+    --card-fg-color: #ffffff;
+    --card-shade-color: #2e2e2e;
+    --dialog-bg-color: #0c0c0c;
+    --dialog-fg-color: #ffffff;
+    --popover-bg-color: #0c0c0c;
+    --popover-fg-color: #ffffff;
+    --popover-shade-color: #000000;
+    --thumbnail-bg-color: #141414;
+    --thumbnail-fg-color: #ffffff;
+    --overview-bg-color: #000000;
+    --overview-fg-color: #ffffff;
+    --shade-color: rgb(0 0 0 / 40%);
+    --scrollbar-outline-color: #000000;
+
+    --active-toggle-bg-color: #ffffff;
+    --active-toggle-fg-color: #000000;
+}
+
+/* cards and boxed lists: the same thin grey line as the bar's boxes */
+.card,
+list.boxed-list,
+.boxed-list {
+    box-shadow: 0 0 0 1px #2e2e2e;
+}
+
+/* switches: with a white accent the white knob would vanish when on */
+switch:checked > slider {
+    background-color: #000000;
+}
+
+/* no curved corners anywhere: window, cards, lists, rows, buttons, switches */
+:root {
+    --window-radius: 0px;
+}
+/* :not(#…) twice gives this rule ID-level specificity, so it beats
+   libadwaita's own per-widget radius rules (which only use classes) */
+*:not(#hypr-bw-a):not(#hypr-bw-b) {
+    border-radius: 0px;
+}

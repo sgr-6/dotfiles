@@ -20,7 +20,7 @@
   "timeout-low": 3,
   "timeout-critical": 0,
   "fit-to-screen": true,
-  "control-center-width": 380,
+  "control-center-width": 370,
   "control-center-height": 780,
   "keyboard-shortcuts": true,
   "image-visibility": "when-available",

@@ -20,14 +20,53 @@ ShellRoot {
     property int cardX: 13
     readonly property string mono: "JetBrainsMono Nerd Font"
 
-    // Where the Waybar slot is: bar margin-left 8 + box border 1 + padding 4,
-    // bar margin-top 3 + border 1; slot width from Waybar CSS (min-width 230).
-    readonly property int slotX: 13
-    readonly property int slotY: 4
+    // Where the Waybar slot is. Measured from Waybar's own layer (see barGeo
+    // below), so the widget stays on the slot when the bar's size changes:
+    // inside the left box's 1 px border, after its 4 px padding (Waybar CSS
+    // .modules-left), full box height. These are only the first guess.
+    property int slotX: 13
+    property int slotY: 4
+    property int slotH: 24
+    // widths from Waybar CSS: #custom-nowplaying min-width 230, .idle 68
     readonly property int slotW: 230
-    // nothing playing: only the ribbon (56) + margins, matches Waybar's .idle slot
     readonly property int idleW: 68
-    readonly property int slotH: 24
+
+    Process {
+        id: barGeo
+        command: ["sh", "-c", "hyprctl -j monitors; echo @@; hyprctl -j layers"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const parts = text.split("@@");
+                    const mons = JSON.parse(parts[0]), layers = JSON.parse(parts[1]);
+                    const want = barWin.screen ? barWin.screen.name : "";
+                    for (const mon of mons) {
+                        if (want && mon.name !== want) continue;
+                        const levels = layers[mon.name] ? layers[mon.name].levels : {};
+                        for (const lvl in levels) for (const l of levels[lvl]) {
+                            if (l.namespace !== "waybar" || l.h < 10 || l.h > 80 || l.y - mon.y > 40) continue;
+                            root.slotX = l.x - mon.x + 1 + 4;
+                            root.slotY = l.y - mon.y + 1;
+                            root.slotH = l.h - 2;
+                            return;
+                        }
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+    // Measure on start and whenever Waybar (re)opens or the monitors change;
+    // the short wait lets Waybar finish sizing itself first.
+    Timer { id: remeasure; interval: 400; onTriggered: barGeo.running = true }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            const n = event.name;
+            if (((n === "openlayer" || n === "closelayer") && event.data === "waybar")
+                || n === "monitoradded" || n === "monitorremoved") remeasure.restart();
+        }
+    }
+    Component.onCompleted: remeasure.restart()
 
     // Playing player first, otherwise the first one with a title.
     readonly property MprisPlayer player: {
@@ -100,10 +139,9 @@ ShellRoot {
         implicitHeight: root.slotH
         color: "transparent"
 
-        Rectangle {
+        // Flat: no fill of its own and no hover box, Waybar's black box shows through.
+        Item {
             anchors.fill: parent
-            color: hover.hovered ? "#1c1c1c" : "black"
-            radius: 6
 
             RowLayout {
                 anchors.fill: parent
@@ -219,7 +257,6 @@ ShellRoot {
                 }
             }
 
-            HoverHandler { id: hover }
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -277,7 +314,7 @@ ShellRoot {
             color: "black"
             border.color: "#3a3a3a"
             border.width: 1
-            radius: 8
+            radius: 0
 
             ColumnLayout {
                 id: col
@@ -294,7 +331,7 @@ ShellRoot {
                         color: "#141414"
                         border.color: "#3a3a3a"
                         border.width: 1
-                        radius: 6
+                        radius: 0
                         clip: true
                         Image {
                             anchors.fill: parent
@@ -351,17 +388,17 @@ ShellRoot {
                         Layout.preferredHeight: 14
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width; height: 4; radius: 2
+                            width: parent.width; height: 4; radius: 0
                             color: "#333333"
                             Rectangle {
-                                height: parent.height; radius: 2
+                                height: parent.height; radius: 0
                                 color: "white"
                                 width: root.player && root.player.length > 0
                                     ? parent.width * Math.min(1, root.player.position / root.player.length) : 0
                             }
                         }
                         Rectangle {
-                            width: 10; height: 10; radius: 5
+                            width: 10; height: 10; radius: 0
                             color: "white"
                             anchors.verticalCenter: parent.verticalCenter
                             x: root.player && root.player.length > 0
@@ -406,7 +443,7 @@ ShellRoot {
                         signal clicked()
                         implicitWidth: big ? 44 : 34
                         implicitHeight: big ? 32 : 28
-                        radius: 6
+                        radius: 0
                         color: on || ma.containsMouse ? "white" : "black"
                         border.color: on || ma.containsMouse ? "white" : "#3a3a3a"
                         border.width: 1

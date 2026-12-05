@@ -16,7 +16,7 @@ window {
     background-color: @bg;
     border: 1px solid;
     border-color: @line;
-    border-radius: 8px;
+    border-radius: 0px;
     padding: 8px;
 }
 mainbox {
@@ -43,7 +43,7 @@ listview {
 }
 element {
     padding: 6px 8px;
-    border-radius: 4px;
+    border-radius: 0px;
 }
 element normal.normal,
 element alternate.normal,

@@ -166,7 +166,7 @@
 "disk": {
 	"interval": 30,
 	//"format": "󰋊",
-	"path": "/",
+	"paths": ["/"],
 	//"format-alt-click": "click",
 	"format": "{percentage_used}% 󰋊",
 	//"tooltip": true,
@@ -206,8 +206,8 @@
 	"tooltip-format-deactivated": "Idle_inhibitor not active",
 	"format": "{icon}",
 	"format-icons": {
-		"activated": " ",
-		"deactivated": " ",
+		"activated": "",
+		"deactivated": "",
 	}
 },
 
@@ -335,8 +335,9 @@
 	"scroll-step": 5.0,
 	"on-click": "$HOME/.config/hypr/scripts/Volume.sh --toggle",
 	"on-click-right": "pavucontrol -t 3",
-	"on-scroll-up": "$HOME/.config/hypr/scripts/Volume.sh --inc",
-	"on-scroll-down": "$HOME/.config/hypr/scripts/Volume.sh --dec",
+	// Scrolling here changes volume without the popup: the tooltip already shows it.
+	"on-scroll-up": "pamixer -u -i 5 --allow-boost --set-limit 150",
+	"on-scroll-down": "pamixer -d 5",
 	"tooltip-format": "{icon} {desc} | {volume}%",
 	"smooth-scrolling-threshold": 1,
 },
@@ -374,8 +375,12 @@
 },
 
 "tray": {
-	"icon-size": 20,
+	// 16 px: the same height as the bar's 13 px Nerd Font glyphs
+	"icon-size": 16,
 	"spacing": 4,
+	// nm-applet keeps running (it is the Wi-Fi password prompt under Hyprland);
+	// only its colour icon is hidden, the quick settings pill shows Wi-Fi.
+	"ignore-list": ["nm-applet"],
 },
 
 "wireplumber": {

@@ -10,12 +10,14 @@ set -euo pipefail
 # Hyprsunset toggle + Waybar status helper
 # Phase 1: manual toggle only (no scheduling)
 # Icons:
-# - Off: bright sun
-# - On: sunset icon if available, otherwise a blue sun
+# - mono (default): Nerd Font glyphs at the bar's own size, white when on and
+#   dimmed by the Waybar CSS (.off) when off. The old 18pt colour emoji made the
+#   bar 33 px tall instead of its configured 26, and broke the black-and-white look.
+# - sunset / blue: the old KooL emoji icons, kept for anyone who sets them.
 #
 # Customize via env vars:
 #   HYPRSUNSET_TEMP   default 4500 (K)
-#   HYPRSUNSET_ICON_MODE  sunset|blue  (default: sunset)
+#   HYPRSUNSET_ICON_MODE  mono|sunset|blue  (default: mono)
 #
 # Waybar: the `custom/nightlight` module re-renders on RTMIN+9, which this
 # script sends whenever the state changes. It also keeps a long safety interval
@@ -23,7 +25,7 @@ set -euo pipefail
 
 STATE_FILE="$HOME/.cache/.hyprsunset_state"
 TARGET_TEMP="${HYPRSUNSET_TEMP:-4500}"
-ICON_MODE="${HYPRSUNSET_ICON_MODE:-sunset}"
+ICON_MODE="${HYPRSUNSET_ICON_MODE:-mono}"
 
 ensure_state() {
   mkdir -p "$(dirname "$STATE_FILE")"
@@ -61,12 +63,19 @@ refresh_waybar() {
 
 # Render icons using pango markup to allow colorization
 icon_off() {
-  # universally available sun symbol
-  printf "☀"
+  if [[ "$ICON_MODE" == mono ]]; then
+    printf "󰖙"   # nf-md-weather_sunny
+  else
+    # universally available sun symbol
+    printf "☀"
+  fi
 }
 
 icon_on() {
   case "$ICON_MODE" in
+    mono)
+      printf "󰖔"   # nf-md-weather_night
+      ;;
     sunset)
       # sunset emoji (falls back to tofu if no emoji font)
       printf "🌇"
@@ -148,12 +157,16 @@ cmd_status() {
     onoff="off"
   fi
 
+  # The emoji modes are enlarged; mono stays at the bar's font size.
+  local big_on="<span size='18pt'>" big_off="<span size='16pt'>" end="</span>"
+  if [[ "$ICON_MODE" == mono ]]; then big_on="" big_off="" end=""; fi
+
   if [[ "$onoff" == "on" ]]; then
-    txt="<span size='18pt'>$(icon_on)</span>"
+    txt="${big_on}$(icon_on)${end}"
     cls="on"
     tip="Night light on @ ${TARGET_TEMP}K"
   else
-    txt="<span size='16pt'>$(icon_off)</span>"
+    txt="${big_off}$(icon_off)${end}"
     cls="off"
     tip="Night light off"
   fi
