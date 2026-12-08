@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Face unlock notice
+Comment=Shows a notification when Howdy logs you in or unlocks the screen by face
+Exec=sh -c 'exec "$HOME/.local/bin/gnome-face-notice"'
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

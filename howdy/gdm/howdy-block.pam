@@ -1,0 +1,8 @@
+# >>> howdy face unlock (dotfiles/howdy/install-gdm.sh) >>>
+# GDM login screen and GNOME lock screen. A recognised face logs in / unlocks; anything else
+# falls through to the password. Enter on an EMPTY password field re-runs the face scan at once.
+# A typed password skips the re-scan and is reused by pam_unix and pam_gnome_keyring.
+auth        sufficient                  pam_howdy.so
+auth        [success=ignore default=1]  pam_exec.so quiet expose_authtok /usr/local/libexec/pam-empty-authtok
+auth        sufficient                  pam_howdy.so
+# <<< howdy face unlock <<<

@@ -141,7 +141,8 @@ Press `SUPER + H` for the hint window or `SUPER + SHIFT + K` for the searchable 
 | `opencode` | `~/.config/opencode/opencode.jsonc` |
 | `zsh` | `~/.zshrc`, `~/.zprofile` |
 | `git-autopush` | `~/.local/bin/dotfiles-push` (pushes unpushed `main` commits of `~/dotfiles`; never force-pushes, logs to `~/.local/state/dotfiles-push.log`) |
-| `howdy` | Not stowed: `/etc/pam.d/hyprlock` face-unlock stack and its helper; install with `sudo howdy/install-pam.sh` (see `howdy/README.md`) |
+| `howdy` | Not stowed: face-unlock PAM stacks and their helper. Hyprland lock screen: `sudo howdy/install-pam.sh`; GDM login and GNOME lock screen: `sudo howdy/install-gdm.sh` (see `howdy/README.md`) |
+| `gnome-face` | `~/.local/bin/gnome-face-notice` and its autostart entry: GNOME notification after a face login or unlock |
 | `gnome/dconf.ini` | Optional GNOME settings export |
 | `pkglist.txt` | Installed package reference |
 

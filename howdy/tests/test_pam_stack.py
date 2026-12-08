@@ -6,7 +6,7 @@ pam_faildelay, ...), but pam_howdy is replaced by a scripted fake that returns a
 of face results. The conversation plays the user: it answers password prompts from a queue, the
 way hyprlock submits what you typed when you press Enter.
 
-  tests/test_pam_stack.py            logic tests (fake face results)
+  tests/test_pam_stack.py [--stack FILE]   logic tests (fake face results); default pam.d/hyprlock
   tests/test_pam_stack.py --live     plus: first scan forced to fail, then the REAL pam_howdy re-scan
                                      after an empty Enter (look at the screen)
 """
@@ -35,8 +35,10 @@ exit ${{r:-1}}
 """)
 os.chmod(fake, 0o755)
 empty = os.path.join(HERE, "libexec", "pam-empty-authtok")
-new = open(os.path.join(HERE, "pam.d", "hyprlock")).read().replace("/usr/local/libexec/pam-empty-authtok", empty)
-old = "auth sufficient pam_howdy.so\nauth include login\n"   # the stack before the empty-Enter rule
+# --stack FILE tests another service file (e.g. a rendered gdm-password); default: pam.d/hyprlock
+stack_file = sys.argv[sys.argv.index("--stack") + 1] if "--stack" in sys.argv else os.path.join(HERE, "pam.d", "hyprlock")
+new = open(stack_file).read().replace("/usr/local/libexec/pam-empty-authtok", empty)
+old = None if "--stack" in sys.argv else "auth sufficient pam_howdy.so\nauth include login\n"   # before the empty-Enter rule
 
 
 def stack(text, fake_all=True, fake_first=False):
@@ -88,7 +90,8 @@ def check(name, cond, info):
     print(f"{'PASS' if cond else 'FAIL'} {name:58s} {info}")
 
 
-S = stack(new); O = stack(old)
+S = stack(new); O = stack(old) if old else None
+print(f"stack: {stack_file}")
 r = run(S, [0], [])
 check("face matches at lock -> unlocked, no prompt", r[0] == 0 and r[2] == [] and r[3] == 1, r)
 r = run(S, [1, 0], [""])
@@ -101,8 +104,9 @@ check("typed (wrong) password -> no re-scan, pam_unix rejects", r[0] != 0 and r[
 check("  ...pam_unix reuses the typed password (1 prompt)", len(r[2]) == 1, r[2])
 r = run(S, [1, 0], [" "])
 check("a single space is a password, not 'empty'", r[0] != 0 and r[3] == 1, r)
-r = run(O, [1, 0], [""])
-check("OLD stack, same case: empty Enter fails after the delay", r[0] != 0 and r[1] >= 1.9 and r[3] == 1, f"{r[1]:.2f}s")
+if O:
+    r = run(O, [1, 0], [""])
+    check("OLD stack, same case: empty Enter fails after the delay (PAM randomises it, ~1.5-2.5 s)", r[0] != 0 and r[1] >= 1.4 and r[3] == 1, f"{r[1]:.2f}s")
 
 if "--live" in sys.argv:
     print("\nLIVE: first scan forced to fail, then the REAL Howdy re-scan after an empty Enter. Look at the screen.")

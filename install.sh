@@ -10,7 +10,7 @@ WALLPAPER_REPO="https://github.com/LinuxBeginnings/Wallpaper-Bank.git"
 PACKAGES=(
   hypr waybar wallust rofi kitty wallpaper btop cava fastfetch starship
   opencode ghostty swaync quickshell yazi wlogout swappy qt5ct qt6ct
-  kvantum nwg-dock-hyprland waybar-weather zsh git-autopush
+  kvantum nwg-dock-hyprland waybar-weather zsh git-autopush gnome-face
 )
 
 TARGETS=(
