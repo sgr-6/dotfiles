@@ -1,0 +1,7 @@
+#!/bin/sh
+# pam-empty-authtok - used by /etc/pam.d/hyprlock through pam_exec (expose_authtok).
+# Exit 0 when the submitted password is empty (you just pressed Enter), so PAM runs the
+# face scan again instead of failing. The password is never stored or printed: pam_exec
+# writes it to stdin followed by a NUL byte, and this only counts the other bytes.
+n=$(tr -d '\000' | wc -c)
+[ "$n" -eq 0 ]
