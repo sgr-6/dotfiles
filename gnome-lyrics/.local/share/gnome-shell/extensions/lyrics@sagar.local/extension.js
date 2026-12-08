@@ -118,6 +118,10 @@ class Player {
 // pause. Right-click: close.
 const POP_W = 720;
 const POP_H = 96;
+// clear space around the glass, inside the popup's own area: the glass's
+// shadow draws outside the glass, and anything drawn outside an actor's area
+// is not repainted when it moves, which left faint old outlines on screen
+const POP_PAD = 32;
 const POP_FILE = GLib.build_filenamev([GLib.get_user_cache_dir(), 'musiccard', 'gnome-lyrics-popup']);
 
 function setCursor(name) {
@@ -132,8 +136,8 @@ class LyricsPopup extends St.Widget {
             reactive: true,
             track_hover: true,
             layout_manager: new Clutter.BinLayout(),
-            width: POP_W,
-            height: POP_H,
+            width: POP_W + 2 * POP_PAD,
+            height: POP_H + 2 * POP_PAD,
             visible: false,
         });
         this._owner = owner;
@@ -142,13 +146,14 @@ class LyricsPopup extends St.Widget {
         // glass: a smoked, rounded panel like GNOME's OSD bubbles, hidden
         // until hovered. (A live background blur flickered and showed seams
         // while the popup moved, so the glass is a tint, not a blur.)
-        this._tint = new St.Widget({style_class: 'lyrics-pop-glass', x_expand: true, y_expand: true, opacity: 0});
+        const inset = {margin_left: POP_PAD, margin_right: POP_PAD, margin_top: POP_PAD, margin_bottom: POP_PAD};
+        this._tint = new St.Widget({style_class: 'lyrics-pop-glass', x_expand: true, y_expand: true, opacity: 0, ...inset});
         this.add_child(this._tint);
 
         const text = new St.BoxLayout({
             vertical: true, x_expand: true, y_expand: true,
             x_align: Clutter.ActorAlign.FILL, y_align: Clutter.ActorAlign.CENTER,
-            style_class: 'lyrics-pop-text',
+            style_class: 'lyrics-pop-text', ...inset,
         });
         this._now = new St.Label({style_class: 'lyrics-pop-now', x_expand: true});
         this._next = new St.Label({style_class: 'lyrics-pop-next', x_expand: true});
@@ -162,6 +167,13 @@ class LyricsPopup extends St.Widget {
         this.connect('notify::hover', () => this._glass(this.hover || !!this._grab));
         this._loadPos();
         Main.layoutManager.addTopChrome(this, {trackFullscreen: false});
+    }
+
+    // only the glass itself takes the mouse, not the clear space around it
+    vfunc_pick(context) {
+        if (!this.reactive || !this.mapped) return;
+        this.pick_box(context, new Clutter.ActorBox({
+            x1: POP_PAD, y1: POP_PAD, x2: POP_PAD + POP_W, y2: POP_PAD + POP_H}));
     }
 
     _glass(on) {
@@ -201,18 +213,20 @@ class LyricsPopup extends St.Widget {
         this._place(x, y);
     }
 
+    // x, y: where the glass's top-left goes (that is what the file stores)
     _place(x, y) {
         const m = this._monitor();
         this.set_position(
-            Math.round(Math.max(m.x, Math.min(m.x + m.width - POP_W, x))),
-            Math.round(Math.max(m.y, Math.min(m.y + m.height - POP_H, y))));
+            Math.round(Math.max(m.x, Math.min(m.x + m.width - POP_W, x))) - POP_PAD,
+            Math.round(Math.max(m.y, Math.min(m.y + m.height - POP_H, y))) - POP_PAD);
     }
 
     _savePos() {
-        dbg(`popup moved to ${this.x},${this.y}`);
+        const x = this.x + POP_PAD, y = this.y + POP_PAD;
+        dbg(`popup moved to ${x},${y}`);
         try {
             GLib.mkdir_with_parents(GLib.path_get_dirname(POP_FILE), 0o755);
-            GLib.file_set_contents(POP_FILE, `${this.x} ${this.y}\n`);
+            GLib.file_set_contents(POP_FILE, `${x} ${y}\n`);
         } catch (e) { logError(e, 'lyrics-line'); }
     }
 
@@ -224,7 +238,7 @@ class LyricsPopup extends St.Widget {
         if (b === Clutter.BUTTON_SECONDARY) { this._owner.setPopup(false); return Clutter.EVENT_STOP; }
         if (b !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
         const [sx, sy] = event.get_coords();
-        this._drag = {dx: sx - this.x, dy: sy - this.y};
+        this._drag = {dx: sx - this.x - POP_PAD, dy: sy - this.y - POP_PAD};
         this._grab = global.stage.grab(this);
         setCursor('MOVE');
         this._glass(true);
@@ -238,7 +252,13 @@ class LyricsPopup extends St.Widget {
         // follow the pointer once per frame, not once per motion event
         if (!this._drag.later) {
             this._drag.later = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
-                if (this._drag) { this._drag.later = 0; this._place(...this._drag.to); }
+                if (this._drag) {
+                    this._drag.later = 0;
+                    this._place(...this._drag.to);
+                    // repaint the whole screen while dragging, so no edge of
+                    // the old spot is left behind
+                    global.stage.queue_redraw();
+                }
                 return GLib.SOURCE_REMOVE;
             });
         }
@@ -256,6 +276,7 @@ class LyricsPopup extends St.Widget {
     _endDrag() {
         if (this._drag?.later) global.compositor.get_laters().remove(this._drag.later);
         if (this._drag?.to) this._place(...this._drag.to);
+        if (this._drag) global.stage.queue_redraw();
         this._drag = null;
         this._grab?.dismiss();
         this._grab = null;
