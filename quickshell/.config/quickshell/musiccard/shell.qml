@@ -1,6 +1,6 @@
 // Music on the Hyprland bar, modelled on GNOME's "Now Playing Card" extension.
 //  - Bar widget: a ribbon visualiser (three see-through layers that swell with
-//    the music, drawn per pixel at 60 fps) and the song title, which slides
+//    the music, a shader redrawn at 60 fps) and the song title, which slides
 //    smoothly when it is too long: pause, walk to the end, pause, return.
 //    With lyrics on (the 󰍬 icon), the title gives way to the line being sung
 //    whenever the song has time-synced lyrics (lyrics.py finds and caches them).
@@ -191,63 +191,56 @@ ShellRoot {
                 anchors.rightMargin: 6
                 spacing: 8
 
-                Canvas {
+                // Drawn per pixel by ribbon.frag (same shapes the old Canvas drew),
+                // so a frame costs only a few uniforms instead of a JS path redraw.
+                ShaderEffect {
                     id: ribbon
                     Layout.preferredWidth: 110
                     Layout.preferredHeight: 18
                     Layout.alignment: Qt.AlignVCenter
-                    antialiasing: true
-
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        const w = width, h = height, mid = h / 2;
-                        const n = root.columns, v = root.eased;
-                        const t = Date.now() / 1000;
-                        // back to front: wide and faint -> narrow and solid
-                        const layers = [[0.45, 1.0, 0.0], [0.65, 0.72, 2.1], [1.0, 0.46, 4.2]];
-                        const steps = 48;
-                        for (let k = 0; k < layers.length; k++) {
-                            const alpha = layers[k][0], reach = layers[k][1], phase = layers[k][2];
-                            const amps = [];
-                            for (let j = 0; j <= steps; j++) {
-                                const u = j / steps;
-                                let pos = u * (n - 1) + Math.sin(t * 1.3 + phase + u * 3.0) * 0.5;
-                                pos = Math.max(0, Math.min(n - 1, pos));
-                                const i0 = Math.floor(pos), i1 = Math.min(n - 1, i0 + 1), f = pos - i0;
-                                const lvl = v[i0] * (1 - f) + v[i1] * f;
-                                const env = Math.pow(Math.sin(Math.PI * u), 0.7);   // pinched ends
-                                const a = (0.6 + lvl * (mid - 1) * reach * 1.5) * env;
-                                amps.push(Math.min(mid - 0.5, a));
-                            }
-                            ctx.beginPath();
-                            ctx.moveTo(0, mid);
-                            for (let j = 0; j <= steps; j++) ctx.lineTo(j / steps * w, mid - amps[j]);
-                            for (let j = steps; j >= 0; j--) ctx.lineTo(j / steps * w, mid + amps[j]);
-                            ctx.closePath();
-                            ctx.fillStyle = Qt.rgba(1, 1, 1, alpha);
-                            ctx.fill();
-                        }
-                    }
-
-                    // Ease towards cava's values every frame: rise fast, fall gently.
-                    FrameAnimation {
-                        running: barWin.visible && (root.playing || ribbon.moving)
-                        onTriggered: {
-                            const s = root.eased.slice(), target = root.playing ? root.levels : null;
-                            let moving = false;
-                            for (let i = 0; i < s.length; i++) {
-                                const goal = target ? target[i] : 0;
-                                s[i] += (goal - s[i]) * (goal > s[i] ? 0.45 : 0.12);
-                                if (s[i] > 0.005) moving = true;
-                            }
-                            root.eased = s;
-                            ribbon.moving = moving;
-                            ribbon.requestPaint();
-                        }
-                    }
+                    fragmentShader: Qt.resolvedUrl("ribbon.frag.qsb")
+                    property size size: Qt.size(width, height)
+                    property real phase: 0
+                    property vector4d lv0
+                    property vector4d lv1
+                    property vector4d lv2
+                    property vector4d lv3
+                    property vector4d lv4
                     property bool moving: false
-                    Component.onCompleted: requestPaint()
+
+                    // Ease towards cava's values, rise fast, fall gently. A 60 fps
+                    // timer, not every 144 Hz frame: the window only redraws when
+                    // this ticks. The easing is scaled by the real gap so it moves
+                    // exactly as the old per-frame steps did at 144 Hz.
+                    Timer {
+                        interval: 16
+                        repeat: true
+                        running: barWin.visible && (root.playing || ribbon.moving)
+                        property real last: 0
+                        onRunningChanged: last = 0
+                        onTriggered: {
+                            const now = Date.now();
+                            const dt = last > 0 ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+                            last = now;
+                            const fr = dt * 144, up = 1 - Math.pow(0.55, fr), down = 1 - Math.pow(0.88, fr);
+                            const e = root.eased.slice(), target = root.playing ? root.levels : null;
+                            let moving = false;
+                            for (let i = 0; i < e.length; i++) {
+                                const goal = target ? target[i] : 0;
+                                e[i] += (goal - e[i]) * (goal > e[i] ? up : down);
+                                if (e[i] > 0.005) moving = true;
+                            }
+                            root.eased = e;
+                            ribbon.moving = moving;
+                            ribbon.lv0 = Qt.vector4d(e[0], e[1], e[2], e[3]);
+                            ribbon.lv1 = Qt.vector4d(e[4], e[5], e[6], e[7]);
+                            ribbon.lv2 = Qt.vector4d(e[8], e[9], e[10], e[11]);
+                            ribbon.lv3 = Qt.vector4d(e[12], e[13], e[14], e[15]);
+                            ribbon.lv4 = Qt.vector4d(e[16], e[17], e[18], e[19]);
+                            // wrapped here: a float32 in the shader can't hold epoch seconds
+                            ribbon.phase = (now / 1000 * 1.3) % (2 * Math.PI);
+                        }
+                    }
                 }
 
                 Item {
