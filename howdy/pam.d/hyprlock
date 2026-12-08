@@ -1,0 +1,12 @@
+# PAM configuration file for hyprlock (face unlock with Howdy)
+# the 'login' configuration file (see /etc/pam.d/login)
+
+# 1. face scan as soon as the lock screen starts
+auth        sufficient  pam_howdy.so
+# 2. if it failed, hyprlock asks for the password. Enter on an EMPTY field means
+#    "scan my face again": run Howdy once more, without a failed attempt or the 2 s
+#    failure delay. A typed password skips the re-scan and goes straight to pam_unix,
+#    which reuses it (no second prompt).
+auth        [success=ignore default=1]  pam_exec.so quiet expose_authtok /usr/local/libexec/pam-empty-authtok
+auth        sufficient  pam_howdy.so
+auth        include     login
