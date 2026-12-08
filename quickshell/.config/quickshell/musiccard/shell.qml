@@ -6,6 +6,8 @@
 //  - Card: cover art, seek bar and controls, dropping down under the widget.
 // Start: qs -c musiccard -n            (Hyprland starts it from user_startup.lua)
 // Card:  qs -c musiccard ipc call card toggle <x>
+// Lyrics: the 󰍬 icon at the right of the widget, or
+//         qs -c musiccard ipc call lyrics toggle   (lyrics.py fetches and caches)
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -119,6 +121,7 @@ ShellRoot {
         function toggle(x: int): void {
             root.cardX = Math.max(6, x);
             root.shown = !root.shown;
+            if (root.shown) root.lyricsShown = false;
         }
         function hide(): void { root.shown = false; }
     }
@@ -255,17 +258,48 @@ ShellRoot {
                         }
                     }
                 }
+
+                // Lyrics toggle: grey while there are none, white when there
+                // are, inverse while the dropdown is open.
+                Rectangle {
+                    id: lyricBtn
+                    visible: root.player !== null
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 18
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: 0
+                    readonly property bool open: lyricsWin.visible
+                    readonly property bool hot: lyricHover.hovered && root.hasLyrics
+                    color: open ? "white" : hot ? "#2a2a2a" : "transparent"
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰍬"
+                        color: lyricBtn.open ? "black" : root.hasLyrics ? "white" : "#5a5a5a"
+                        font.family: root.mono
+                        font.pixelSize: 13
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                    }
+                    HoverHandler { id: lyricHover }
+                }
             }
 
             MouseArea {
+                id: barMouse
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 cursorShape: Qt.PointingHandCursor
                 onClicked: m => {
                     if (!root.player) return;
                     if (m.button === Qt.LeftButton) {
+                        const p = lyricBtn.mapFromItem(barMouse, m.x, m.y);
+                        if (lyricBtn.visible && p.x >= -4) {
+                            root.toggleLyrics();
+                            return;
+                        }
                         root.cardX = root.slotX;
                         root.shown = !root.shown;
+                        if (root.shown) root.lyricsShown = false;
                     } else {
                         root.player.togglePlaying();
                     }
@@ -496,5 +530,353 @@ ShellRoot {
                 }
             }
         }
+    }
+
+    // ---------- lyrics ----------
+    // lyrics.py looks the song up once per track (LRCLIB, then YouTube Music)
+    // and caches it. Synced lyrics follow the player with one single-shot
+    // timer aimed at the next line, so nothing runs between lines and nothing
+    // at all while the dropdown is closed or the music is paused.
+    property bool lyricsShown: false
+    property var lyr: ({ source: "", synced: false, lines: [], offset: 0 })
+    property string lyrFor: ""          // the track `lyr` belongs to
+    property string fetchFor: ""        // the track being looked up
+    property int curLine: -1
+    readonly property string trackId: player && player.trackTitle
+        ? player.trackTitle + "\n" + player.trackArtist : ""
+    readonly property bool hasLyrics: lyrFor !== "" && lyrFor === trackId && lyr.lines.length > 0
+    readonly property bool lyricsFetching: lyricsProc.running || lyricsDebounce.running
+    readonly property string lyricsScript:
+        Qt.resolvedUrl("lyrics.py").toString().replace("file://", "")
+
+    function toggleLyrics() {
+        if (!root.player) return;
+        if (!root.lyricsShown && !root.hasLyrics) {
+            // nothing to show yet: look again (a miss is cached for days, so
+            // this is only a network call for a new song)
+            root.fetchLyrics();
+            return;
+        }
+        root.lyricsShown = !root.lyricsShown;
+        if (root.lyricsShown) root.shown = false;
+    }
+
+    onTrackIdChanged: { root.curLine = -1; lyricsDebounce.restart(); }
+    // The browser sends title, artist and length one after another; wait for all.
+    Timer { id: lyricsDebounce; interval: 700; onTriggered: root.fetchLyrics() }
+
+    function fetchLyrics() {
+        if (!root.trackId) return;
+        if (lyricsProc.running) return;            // finished handler re-checks
+        const p = root.player;
+        root.fetchFor = root.trackId;
+        lyricsProc.command = ["python3", root.lyricsScript, "get",
+            p.trackTitle, p.trackArtist || "", p.trackAlbum || "",
+            String(p.lengthSupported ? Math.round(p.length) : 0)];
+        lyricsProc.running = true;
+    }
+
+    Process {
+        id: lyricsProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const r = JSON.parse(text);
+                    root.lyr = r;
+                    root.lyrFor = root.fetchFor;
+                } catch (e) {
+                    root.lyr = { source: "", synced: false, lines: [], offset: 0 };
+                    root.lyrFor = root.fetchFor;
+                }
+            }
+        }
+        onRunningChanged: {
+            if (running) return;
+            if (root.fetchFor !== root.trackId) Qt.callLater(root.fetchLyrics);
+            else if (!root.hasLyrics) root.lyricsShown = false;   // none: close
+            else Qt.callLater(root.syncLine);
+        }
+    }
+
+    Process { id: offsetProc }
+    function nudge(d) {
+        const r = Object.assign({}, root.lyr);
+        r.offset = Math.round(((r.offset || 0) + d) * 100) / 100;
+        root.lyr = r;
+        const p = root.player;
+        offsetProc.command = ["python3", root.lyricsScript, "offset",
+                              p.trackTitle, p.trackArtist || "", String(r.offset)];
+        offsetProc.running = true;
+        root.syncLine();
+    }
+
+    // last line whose time has come
+    function lineAt(t) {
+        const L = root.lyr.lines;
+        let lo = 0, hi = L.length - 1, ans = -1;
+        while (lo <= hi) {
+            const m = (lo + hi) >> 1;
+            if (L[m].t <= t) { ans = m; lo = m + 1; } else hi = m - 1;
+        }
+        return ans;
+    }
+    function syncLine() {
+        lineTimer.stop();
+        if (!lyricsWin.visible || !root.hasLyrics || !root.lyr.synced || !root.player) return;
+        const t = root.player.position + (root.lyr.offset || 0);
+        root.curLine = root.lineAt(t);
+        if (!root.player.isPlaying) return;
+        const L = root.lyr.lines, n = root.curLine + 1;
+        if (n >= L.length) return;
+        lineTimer.interval = Math.max(40, Math.ceil((L[n].t - t) * 1000) + 20);
+        lineTimer.start();
+    }
+    Timer { id: lineTimer; onTriggered: root.syncLine() }
+    // Re-check now and then for seeks the browser did not announce.
+    Timer {
+        interval: 2500; repeat: true
+        running: lyricsWin.visible && root.playing && root.lyr.synced
+        onTriggered: root.syncLine()
+    }
+    Connections {
+        target: root.player
+        ignoreUnknownSignals: true
+        function onPositionChanged() { root.syncLine(); }
+        function onIsPlayingChanged() { root.syncLine(); }
+    }
+
+    PanelWindow {
+        id: lyricsWin
+        visible: root.lyricsShown && root.hasLyrics && !root.fullscreen
+        anchors { top: true; left: true }
+        margins { top: 6; left: root.slotX }
+        exclusionMode: ExclusionMode.Normal
+        exclusiveZone: 0
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "musiclyrics"
+        // Three lines: the one before, the one being sung, the one after.
+        readonly property int rowH: 26
+        implicitWidth: 420
+        implicitHeight: 52 + 3 * rowH + 12
+        color: "transparent"
+        onVisibleChanged: {
+            if (visible) { lyricView.follow = true; root.syncLine(); lyricView.recenter(false); }
+            else lineTimer.stop();
+        }
+
+        HyprlandFocusGrab {
+            windows: [lyricsWin, barWin]
+            active: lyricsWin.visible
+            onCleared: root.lyricsShown = false
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            border.color: "#3a3a3a"
+            border.width: 1
+            radius: 0
+
+            // header: song, where the lyrics came from, sync offset
+            RowLayout {
+                id: head
+                anchors { left: parent.left; right: parent.right; top: parent.top
+                          leftMargin: 12; rightMargin: 10; topMargin: 9 }
+                height: 34
+                spacing: 8
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.player ? root.player.trackTitle : ""
+                        color: "white"
+                        font.family: root.mono; font.bold: true; font.pixelSize: 13
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.player ? root.player.trackArtist : ""
+                        color: "#8a8a8a"
+                        font.family: root.mono; font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                }
+
+                component Chip: Rectangle {
+                    id: chip
+                    property string label
+                    property bool button: false
+                    signal clicked()
+                    implicitWidth: chipText.implicitWidth + 12
+                    implicitHeight: 20
+                    radius: 0
+                    color: button && chipMa.containsMouse ? "white" : "black"
+                    border.color: button && chipMa.containsMouse ? "white" : "#3a3a3a"
+                    border.width: 1
+                    Text {
+                        id: chipText
+                        anchors.centerIn: parent
+                        text: chip.label
+                        color: chip.button && chipMa.containsMouse ? "black"
+                             : chip.button ? "white" : "#8a8a8a"
+                        font.family: root.mono; font.pixelSize: 10; font.bold: chip.button
+                    }
+                    MouseArea {
+                        id: chipMa
+                        anchors.fill: parent
+                        enabled: chip.button
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: chip.clicked()
+                    }
+                }
+
+                RowLayout {
+                    spacing: -1          // shared 1 px borders
+                    visible: root.lyr.synced
+                    Chip { label: "−"; button: true; implicitWidth: 20; onClicked: root.nudge(-0.25) }
+                    Chip {
+                        readonly property real o: root.lyr.offset || 0
+                        label: (o > 0 ? "+" : o < 0 ? "−" : "±") + Math.abs(o).toFixed(2) + "s"
+                    }
+                    Chip { label: "+"; button: true; implicitWidth: 20; onClicked: root.nudge(0.25) }
+                }
+                Chip {
+                    label: (root.lyr.synced ? "SYNCED" : "PLAIN") + " · " + (root.lyr.source || "")
+                }
+            }
+
+            Rectangle {
+                id: rule
+                anchors { left: parent.left; right: parent.right; top: head.bottom
+                          leftMargin: 1; rightMargin: 1; topMargin: 8 }
+                height: 1
+                color: "#242424"
+            }
+
+            Flickable {
+                id: lyricView
+                anchors { left: parent.left; right: parent.right; top: rule.bottom; bottom: parent.bottom
+                          leftMargin: 14; rightMargin: 14; topMargin: 6; bottomMargin: 7 }
+                clip: true
+                contentWidth: width
+                contentHeight: lines.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                // pad so the first and last lines can sit in the middle
+                readonly property real pad: root.lyr.synced ? (height - lyricsWin.rowH) / 2 : 0
+                property bool follow: true
+
+                function recenter(animate) {
+                    if (!root.lyr.synced || !follow) return;
+                    const it = rep.itemAt(Math.max(0, root.curLine));
+                    if (!it) return;
+                    const target = Math.max(0, Math.min(contentHeight - height,
+                                   it.y + it.height / 2 - height / 2));
+                    glide.stop();
+                    if (animate) { glide.to = target; glide.start(); }
+                    else contentY = target;
+                }
+                NumberAnimation {
+                    id: glide
+                    target: lyricView; property: "contentY"
+                    duration: 350; easing.type: Easing.OutCubic
+                }
+                Connections {
+                    target: root
+                    function onCurLineChanged() { lyricView.recenter(true); }
+                    function onLyrChanged() { lyricView.contentY = 0; lyricView.follow = true; lyricView.recenter(false); }
+                }
+                // Scrolling by hand pauses following for a few seconds.
+                onMovementStarted: { glide.stop(); follow = false; resume.restart(); }
+                Timer { id: resume; interval: 4000; onTriggered: { lyricView.follow = true; lyricView.recenter(true); } }
+                WheelHandler {
+                    onWheel: e => {
+                        glide.stop();
+                        lyricView.follow = false; resume.restart();
+                        lyricView.contentY = Math.max(0, Math.min(lyricView.contentHeight - lyricView.height,
+                                                    lyricView.contentY - e.angleDelta.y / 2));
+                    }
+                }
+
+                Column {
+                    id: lines
+                    width: lyricView.width
+                    topPadding: lyricView.pad
+                    bottomPadding: lyricView.pad
+                    spacing: 0
+
+                    Repeater {
+                        id: rep
+                        model: root.lyr.lines
+                        delegate: Text {
+                            id: line
+                            required property var modelData
+                            required property int index
+                            readonly property bool synced: root.lyr.synced
+                            readonly property int dist: root.curLine < 0 ? 3 : Math.abs(index - root.curLine)
+                            readonly property bool current: synced && index === root.curLine
+                            width: lines.width
+                            height: lyricsWin.rowH
+                            text: modelData.s !== "" ? modelData.s : (synced ? "♪" : " ")
+                            // one row per line: long lines shrink, then elide
+                            elide: Text.ElideRight
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 11
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            font.family: root.mono
+                            font.pixelSize: 14
+                            font.bold: current
+                            color: !synced ? "#cfcfcf"
+                                 : current ? "white"
+                                 : lineMa.containsMouse ? "#bdbdbd" : "#6a6a6a"
+                            opacity: !synced || current ? 1 : Math.max(0.3, 1 - dist * 0.25)
+                            Behavior on color { ColorAnimation { duration: 260 } }
+                            Behavior on opacity { NumberAnimation { duration: 260 } }
+
+                            MouseArea {
+                                id: lineMa
+                                anchors.fill: parent
+                                enabled: line.synced && root.player !== null && root.player.canSeek
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.player.position = Math.max(0, line.modelData.t - (root.lyr.offset || 0) + 0.05);
+                                    lyricView.follow = true;
+                                    Qt.callLater(root.syncLine);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // soft fade at the top and bottom edges of the lyrics
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; top: rule.bottom; leftMargin: 1; rightMargin: 1 }
+                height: 8
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "black" }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+            }
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                          leftMargin: 1; rightMargin: 1; bottomMargin: 1 }
+                height: 8
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 1; color: "black" }
+                }
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "lyrics"
+        function toggle(): void { root.toggleLyrics(); }
+        function hide(): void { root.lyricsShown = false; }
     }
 }

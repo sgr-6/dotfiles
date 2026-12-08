@@ -136,6 +136,7 @@ Press `SUPER + H` for the hint window or `SUPER + SHIFT + K` for the searchable 
 | `wallpaper` | `~/.config/hypr/scripts` wallpaper scripts |
 | `btop`, `cava`, `fastfetch`, `starship` | `~/.config/*` |
 | `ghostty`, `swaync`, `quickshell`, `yazi`, `wlogout` | `~/.config/*` |
+| `quickshell/.config/quickshell/musiccard` | Bar music widget (ribbon visualiser, title), its card, and the 󰍬 lyrics dropdown; `lyrics.py` fetches the lyrics |
 | `swappy`, `qt5ct`, `qt6ct`, `kvantum`, `nwg-dock-hyprland`, `waybar-weather` | `~/.config/*` |
 | `opencode` | `~/.config/opencode/opencode.jsonc` |
 | `zsh` | `~/.zshrc`, `~/.zprofile` |
@@ -178,6 +179,7 @@ dnf repoquery --userinstalled --qf '%{name}\n' | sort -u
 - The opencode package contains only `opencode.jsonc`; `node_modules` and local package files are ignored.
 - The fastfetch default logo uses `~/.config/fastfetch/images/fedora.png`; that single image is included. Other distro logos are not.
 - Secrets, caches, runtime wallpaper links, and large local assets are excluded by `.gitignore`.
+- Lyrics: click 󰍬 at the right of the bar's music widget, or run `qs -c musiccard ipc call lyrics toggle`. The dropdown shows three lines: the one before, the one being sung (white, bold) and the one after. It follows play, pause, seek and track changes. Click a line to seek, and use `−`/`+` to shift the timing by 0.25 s (saved per song). `lyrics.py` tries LRCLIB first, then YouTube Music's own lyrics, preferring time-synced over plain. It sends only the title, artist, album and length, with no cookies or account data. Results, including misses, are cached in `~/.cache/musiccard/lyrics`. When a song has no lyrics, the icon is grey and the dropdown stays closed. It starts with the music widget (`qs -c musiccard -n` in `user_startup.lua`).
 
 ## Credits
 
