@@ -316,21 +316,23 @@ class LyricsButton extends PanelMenu.Button {
 
         this._popOpen = false;
         this._pop = new LyricsPopup(this);
+        // right-click on the lyric line: the floating popup (left-click stays
+        // the dropdown, through PanelMenu.Button's own primary-button gesture)
+        this._rightClick = new Clutter.ClickGesture({
+            required_button: Clutter.BUTTON_SECONDARY,
+            recognize_on_press: true,
+        });
+        this._rightClick.connect('recognize', () => {
+            dbg('right-click');
+            if (this._lyr.synced) this.setPopup(!this._popOpen);
+        });
+        this.add_action(this._rightClick);
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) { this._renderMenu(); this._center(false); }
         });
     }
 
-    // right-click on the lyric line: the floating popup; other clicks: the dropdown
-    vfunc_event(event) {
-        if (event.type() === Clutter.EventType.BUTTON_PRESS
-            && event.get_button() === Clutter.BUTTON_SECONDARY) {
-            if (this._lyr.synced) this.setPopup(!this._popOpen);
-            return Clutter.EVENT_STOP;
-        }
-        return super.vfunc_event(event);
-    }
 
     setPopup(open) {
         this._popOpen = open;
