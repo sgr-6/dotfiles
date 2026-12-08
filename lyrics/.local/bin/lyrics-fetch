@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Lyrics for the music card (~/.config/quickshell/musiccard).
+"""Lyrics backend shared by the Hyprland music widget
+(~/.config/quickshell/musiccard) and the GNOME "Lyrics Line" extension
+(~/.local/share/gnome-shell/extensions/lyrics@sagar.local).
 
-  lyrics.py get <title> <artist> <album> <seconds>   -> one line of JSON
-  lyrics.py offset <title> <artist> <seconds-offset> -> saves the sync offset
+  lyrics-fetch get <title> <artist> <album> <seconds>   -> one line of JSON
+  lyrics-fetch offset <title> <artist> <seconds-offset> -> saves the sync offset
 
 Sources, in order: LRCLIB (open, often time-synced), then YouTube Music's own
 lyrics through its anonymous web API. Only the track title, artist, album and

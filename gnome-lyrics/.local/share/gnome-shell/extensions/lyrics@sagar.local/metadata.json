@@ -1,0 +1,7 @@
+{
+  "uuid": "lyrics@sagar.local",
+  "name": "Lyrics Line",
+  "description": "The line being sung, in the top bar, for any MPRIS player (YouTube Music in Brave included). Click it for the synced lyrics. Lyrics come from LRCLIB, then YouTube Music, through ~/.local/bin/lyrics-fetch (shared with the Hyprland widget), in English letters, cached locally.",
+  "shell-version": ["50"],
+  "version": 1
+}

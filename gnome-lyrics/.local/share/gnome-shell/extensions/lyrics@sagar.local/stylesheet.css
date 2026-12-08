@@ -1,0 +1,74 @@
+/* Lyrics Line: kept close to the shell theme, so it matches whatever the
+   panel and popup menus already look like (colors come from the theme). */
+
+.lyrics-line-label {
+  max-width: 26em;
+  font-weight: normal;
+}
+.lyrics-line-label.paused {
+  color: rgba(255, 255, 255, 0.55);
+}
+.lyrics-line-icon {
+  icon-size: 16px;
+}
+
+.lyrics-menu {
+  width: 26em;
+  spacing: 6px;
+  padding: 0 4px;
+}
+.lyrics-head {
+  spacing: 8px;
+  padding: 2px 6px 6px;
+}
+.lyrics-title {
+  font-weight: bold;
+}
+.lyrics-artist {
+  font-size: 0.9em;
+  color: rgba(255, 255, 255, 0.6);
+}
+.lyrics-tag {
+  font-size: 0.75em;
+  font-weight: bold;
+  color: rgba(255, 255, 255, 0.55);
+  padding: 2px 6px;
+  border-radius: 99px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.lyrics-offset {
+  spacing: 4px;
+}
+.lyrics-offset-button {
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+.lyrics-offset-label {
+  font-size: 0.8em;
+  font-feature-settings: "tnum";
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.lyrics-scroll {
+  height: 300px;
+}
+.lyrics-list {
+  padding: 130px 0;          /* lets the first and last lines reach the middle */
+}
+.lyrics-row {
+  padding: 4px 10px;
+  border-radius: 9px;
+}
+.lyrics-row:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.lyrics-row-label {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.85);
+}
+.lyrics-row:current .lyrics-row-label {
+  font-weight: bold;
+  color: #ffffff;
+}
