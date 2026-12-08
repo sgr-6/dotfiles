@@ -6,8 +6,9 @@
 # open camera"). hyprlock then waits at the password prompt. After resume this waits
 # for the camera to come back and for any running scan to finish, reads that hyprlock's
 # verdict from the journal, and only if face auth has NOT succeeded submits one empty
-# input (needs hyprlock general:ignore_empty_input = false) so hyprlock restarts PAM
-# and Howdy scans again.
+# input (needs hyprlock general:ignore_empty_input = false). With /etc/pam.d/hyprlock's
+# empty-Enter rule (pam_exec + pam-empty-authtok) that runs Howdy again at once; without
+# it, hyprlock fails the empty password and restarts PAM, which also re-scans.
 #
 # Called from hypridle after_sleep_cmd. Safe to run any time: it does nothing when
 # hyprlock isn't running or face unlock already succeeded. Single instance (flock).
