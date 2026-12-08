@@ -8,10 +8,11 @@
 //  - Card: cover art, seek bar and controls, dropping down under the widget.
 // Start: qs -c musiccard -n            (Hyprland starts it from user_startup.lua)
 // Card:  qs -c musiccard ipc call card toggle <x>
-// Lyrics: in the bar by default. Click 󰍬 (or: qs -c musiccard ipc call lyrics
-//         toggle) to move them to a floating two-line popup (drag it anywhere);
-//         click again or its × to bring them back. Right-click 󰍬: lyrics off/on.
-//         Scroll on 󰍬 to move the timing by 0.25 s (kept per song).
+// Lyrics: in the bar by default. Right-click the lyric line (or: qs -c musiccard
+//         ipc call lyrics toggle) to move them to a floating two-line popup
+//         (drag it anywhere); right-click again, or the popup's × or a
+//         right-click on it, brings them back. Ctrl+scroll moves the timing by
+//         0.25 s (kept per song). Off/on: qs -c musiccard ipc call lyrics mode off|bar
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -318,30 +319,6 @@ ShellRoot {
                         }
                     }
                 }
-
-                // Lyrics mode. Bar: plain icon. Popup: inverse box. Off:
-                // crossed-out microphone. Grey when the song has no synced lyrics.
-                Rectangle {
-                    id: lyricBtn
-                    visible: root.player !== null
-                    Layout.preferredWidth: 20
-                    Layout.preferredHeight: 18
-                    Layout.alignment: Qt.AlignVCenter
-                    radius: 0
-                    readonly property bool pop: root.lyricsMode === "float"
-                    color: pop ? "white" : lyricHover.hovered ? "#2a2a2a" : "transparent"
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                    Text {
-                        anchors.centerIn: parent
-                        text: root.lyricsMode !== "off" ? "󰍬" : "󰍭"
-                        color: lyricBtn.pop ? (root.hasLyrics && root.lyr.synced ? "black" : "#6a6a6a")
-                             : root.lyricsMode !== "off" && root.hasLyrics && root.lyr.synced ? "white" : "#5a5a5a"
-                        font.family: root.mono
-                        font.pixelSize: 13
-                        Behavior on color { ColorAnimation { duration: 120 } }
-                    }
-                    HoverHandler { id: lyricHover }
-                }
             }
 
             MouseArea {
@@ -351,10 +328,12 @@ ShellRoot {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: m => {
                     if (!root.player) return;
-                    const p = lyricBtn.mapFromItem(barMouse, m.x, m.y);
-                    if (lyricBtn.visible && p.x >= -4 && m.button !== Qt.MiddleButton) {
-                        if (m.button === Qt.LeftButton) root.togglePopup();
-                        else root.setLyricsMode(root.lyricsMode === "off" ? "bar" : "off");
+                    // right-click on the lyric line: lyrics to the popup and back
+                    const p = titleBox.mapFromItem(barMouse, m.x, m.y);
+                    const onText = titleBox.visible && p.x >= 0;
+                    if (m.button === Qt.RightButton && onText && root.lyricsMode !== "off"
+                        && (root.lyricsMode === "float" || (root.hasLyrics && root.lyr.synced))) {
+                        root.togglePopup();
                         return;
                     }
                     if (m.button === Qt.LeftButton) {
@@ -366,9 +345,8 @@ ShellRoot {
                 }
                 onWheel: w => {
                     if (!root.player) return;
-                    const p = lyricBtn.mapFromItem(barMouse, w.x, w.y);
-                    if (lyricBtn.visible && p.x >= -4) {
-                        // on 󰍬: up = lyrics sooner, down = later
+                    if (w.modifiers & Qt.ControlModifier) {
+                        // Ctrl+scroll: lyric timing, up = sooner, down = later
                         if (root.hasLyrics && root.lyr.synced && w.angleDelta.y !== 0)
                             root.nudge(w.angleDelta.y > 0 ? 0.25 : -0.25);
                         return;
@@ -825,7 +803,7 @@ ShellRoot {
                 id: drag
                 anchors.fill: parent
                 hoverEnabled: true
-                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 property real px: 0
                 property real py: 0
@@ -841,8 +819,11 @@ ShellRoot {
                     root.floatY = Math.max(0, Math.min(H - floatWin.implicitHeight, Math.round(root.floatY + m.y - py)));
                 }
                 onReleased: root.savePrefs()
-                // middle-click: play/pause, like the bar widget
-                onClicked: m => { if (m.button === Qt.MiddleButton && root.player) root.player.togglePlaying(); }
+                // middle-click: play/pause, like the bar widget; right-click: back to the bar
+                onClicked: m => {
+                    if (m.button === Qt.MiddleButton && root.player) root.player.togglePlaying();
+                    else if (m.button === Qt.RightButton) root.setLyricsMode("bar");
+                }
             }
 
             // × on hover: back to lyrics in the bar
