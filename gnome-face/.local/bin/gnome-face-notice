@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# gnome-face-notice - native GNOME notification when Howdy logs you in or unlocks by face.
+#
+# GNOME runs PAM inside gdm-session-worker, so there is no wrapper to hook (unlike hyprlock).
+# Instead this watches the screen shield over D-Bus, and when it opens checks the journal for
+# a pam_howdy "Login approved" from GDM since the lock. At session start it checks the login.
+# Event-driven (gdbus monitor), no polling. Started by ~/.config/autostart (GNOME only).
+set -u
+[[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] || exit 0
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/gnome-face-notice.lock"
+flock -n 9 || exit 0
+
+approved_since() {   # $1 = journalctl --since value; true if GDM approved a face since then
+  journalctl -q -t pam_howdy --since "$1" -o json 2>/dev/null | /usr/bin/python3 -I -c '
+import json, sys
+for l in sys.stdin:
+    j = json.loads(l)
+    if j.get("MESSAGE") == "Login approved" and str(j.get("_COMM", "")).startswith("gdm"):
+        sys.exit(0)
+sys.exit(1)'
+}
+notice() {
+  notify-send -a "Face Unlock" -i camera-web-symbolic -u low -e -t 3000 "$1" "${2:-}" >/dev/null 2>&1 || true
+}
+check() {   # journald may lag the unlock by a moment
+  local since=$1 title=$2 _
+  for _ in 1 2 3 4 5 6; do
+    approved_since "$since" && { notice "$title"; return; }
+    sleep 0.25
+  done
+}
+
+# login: GDM approved before this session started
+check "$(date '+%F %T' -d '-90 sec')" "Logged in with your face" &
+
+locked_at=""
+gdbus monitor --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver 2>/dev/null |
+  while IFS= read -r line; do
+    case $line in
+      *ActiveChanged*true*)  locked_at=$(date '+%F %T') ;;
+      *ActiveChanged*false*) [[ -n $locked_at ]] && check "$locked_at" "Face unlock successful"; locked_at="" ;;
+    esac
+  done
