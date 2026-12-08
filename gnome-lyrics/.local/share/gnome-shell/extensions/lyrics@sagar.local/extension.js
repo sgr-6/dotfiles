@@ -15,7 +15,6 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
-import Shell from 'gi://Shell';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -138,14 +137,12 @@ class LyricsPopup extends St.Widget {
             visible: false,
         });
         this._owner = owner;
+        this.connect('destroy', () => this._onDestroy());
 
-        // glass: blurred background + tint, hidden until hovered
-        this._blur = new St.Widget({x_expand: true, y_expand: true, opacity: 0});
-        this._blur.add_effect(new Shell.BlurEffect({
-            mode: Shell.BlurMode.BACKGROUND, radius: 30, brightness: 0.9,
-        }));
+        // glass: a smoked, rounded panel like GNOME's OSD bubbles, hidden
+        // until hovered. (A live background blur flickered and showed seams
+        // while the popup moved, so the glass is a tint, not a blur.)
         this._tint = new St.Widget({style_class: 'lyrics-pop-glass', x_expand: true, y_expand: true, opacity: 0});
-        this.add_child(this._blur);
         this.add_child(this._tint);
 
         const text = new St.BoxLayout({
@@ -168,8 +165,7 @@ class LyricsPopup extends St.Widget {
     }
 
     _glass(on) {
-        for (const a of [this._blur, this._tint])
-            a.ease({opacity: on ? 255 : 0, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        this._tint.ease({opacity: on ? 255 : 0, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 
     setLines(now, next, playing, animate) {
@@ -238,7 +234,14 @@ class LyricsPopup extends St.Widget {
     vfunc_motion_event(event) {
         if (!this._drag) return Clutter.EVENT_PROPAGATE;
         const [sx, sy] = event.get_coords();
-        this._place(sx - this._drag.dx, sy - this._drag.dy);
+        this._drag.to = [sx - this._drag.dx, sy - this._drag.dy];
+        // follow the pointer once per frame, not once per motion event
+        if (!this._drag.later) {
+            this._drag.later = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+                if (this._drag) { this._drag.later = 0; this._place(...this._drag.to); }
+                return GLib.SOURCE_REMOVE;
+            });
+        }
         return Clutter.EVENT_STOP;
     }
 
@@ -251,6 +254,8 @@ class LyricsPopup extends St.Widget {
     }
 
     _endDrag() {
+        if (this._drag?.later) global.compositor.get_laters().remove(this._drag.later);
+        if (this._drag?.to) this._place(...this._drag.to);
         this._drag = null;
         this._grab?.dismiss();
         this._grab = null;
@@ -258,10 +263,12 @@ class LyricsPopup extends St.Widget {
         this._glass(this.hover);
     }
 
-    destroy() {
+    // the 'destroy' signal also fires when the shell tears the stage down
+    // from C on logout, which skips a JS destroy() override
+    _onDestroy() {
+        this._gone = true;
         if (this._drag) this._endDrag();
-        Main.layoutManager.removeChrome(this);
-        super.destroy();
+        // the layout manager drops its chrome entry on 'destroy' by itself
     }
 });
 
@@ -319,6 +326,7 @@ class LyricsButton extends PanelMenu.Button {
 
         this._popOpen = false;
         this._pop = new LyricsPopup(this);
+        this.connect('destroy', () => this._teardown());
         // right-click on the lyric line: the floating popup. PanelMenu.Button's
         // own click gesture takes any button in GNOME 50, so limit it to the
         // left one (the dropdown); otherwise it wins the right-click too.
@@ -705,16 +713,20 @@ class LyricsButton extends PanelMenu.Button {
         if (this.menu.isOpen && moved) { this._paintRows(); this._center(true); }
     }
 
-    destroy() {
+    // runs on the 'destroy' signal, so it also happens when the shell
+    // destroys the panel from C on logout (a JS destroy() override would not)
+    _teardown() {
         this._cancel.cancel();
         this._clearTimers();
         if (this._stageDbg) global.stage.disconnect(this._stageDbg);
-        this._pop.destroy();
+        this._stageDbg = 0;
+        if (!this._pop._gone) this._pop.destroy();
         if (this._debounce) { GLib.source_remove(this._debounce); this._debounce = 0; }
-        this._bus.signal_unsubscribe(this._nameSub);
+        if (this._nameSub) this._bus.signal_unsubscribe(this._nameSub);
+        this._nameSub = 0;
         for (const p of this._players.values()) p.destroy();
         this._players.clear();
-        super.destroy();
+        this._player = null;
     }
 });
 
