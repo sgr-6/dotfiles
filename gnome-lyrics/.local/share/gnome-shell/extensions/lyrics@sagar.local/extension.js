@@ -681,7 +681,10 @@ class LyricsButton extends PanelMenu.Button {
         }
         const synced = this._lyr.synced;
         let text = '';
-        if (synced) {
+        if (popUp) {
+            // the lyrics are in the popup: the top bar shows the song instead
+            text = this._player?.meta.title ?? '';
+        } else if (synced) {
             const l = this._lyr.lines[this._cur];
             text = l ? (l.s || '♪') : '♪';
         }
@@ -692,7 +695,7 @@ class LyricsButton extends PanelMenu.Button {
         if (text !== this._label.text) {
             dbg(`line ${this._cur}: ${text}${this._player?.playing ? '' : ' (paused)'}`);
             this._label.text = text;
-            if (moved) {
+            if (moved && !popUp) {
                 this._label.opacity = 0;
                 this._label.translation_y = 4;
                 this._label.ease({opacity: 255, translation_y: 0, duration: 200,
