@@ -32,9 +32,31 @@ ShellRoot {
     property int slotX: 13
     property int slotY: 4
     property int slotH: 24
-    // widths from Waybar CSS: #custom-nowplaying min-width 460, .idle 122
-    readonly property int slotW: 460
+    // widths from Waybar CSS: #custom-nowplaying min-width 290, .lyrics 460,
+    // .idle 122. Wide only while the bar shows lyric lines (popup mode, lyrics
+    // off and songs without synced lyrics keep the bar compact); the flag
+    // file below tells Waybar's NowPlaying.py which one.
+    readonly property bool slotWide: lyricsMode === "bar" && hasLyrics && lyr.synced
+    readonly property int slotW: slotWide ? 460 : 290
     readonly property int idleW: 122
+    readonly property string wideFlag:
+        (Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/1000") + "/musiccard-lyrics-wide"
+    Process { id: wideProc; onExited: if (wideTimer.pending) wideTimer.restart() }
+    Timer {
+        id: wideTimer
+        interval: 30
+        property bool pending: false
+        onTriggered: {
+            if (wideProc.running) { pending = true; return; }
+            pending = false;
+            wideProc.command = root.slotWide && root.player !== null
+                ? ["touch", root.wideFlag] : ["rm", "-f", root.wideFlag];
+            wideProc.running = true;
+        }
+    }
+    function tellWaybar() { wideTimer.restart(); }
+    onSlotWideChanged: tellWaybar()
+    onPlayerChanged: tellWaybar()
 
     Process {
         id: barGeo
@@ -71,7 +93,7 @@ ShellRoot {
                 || n === "monitoradded" || n === "monitorremoved") remeasure.restart();
         }
     }
-    Component.onCompleted: remeasure.restart()
+    Component.onCompleted: { remeasure.restart(); tellWaybar(); }
 
     // Playing player first, otherwise the first one with a title.
     readonly property MprisPlayer player: {

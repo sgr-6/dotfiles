@@ -4,11 +4,16 @@
 Waybar can only draw text, so the real widget (pixel ribbon visualiser and
 smoothly scrolling title, modelled on GNOME's Now Playing Card) is drawn by
 Quickshell (~/.config/quickshell/musiccard) right on top of this slot.
-This script only tells Waybar how wide the slot is: full width while any
-player has a track (playing or paused), and a narrow "idle" slot for the
-resting visualiser when nothing is playing.
+This script only tells Waybar how wide the slot is:
+  - "lyrics": wide, while Quickshell shows the sung lyric line in the bar
+    (it creates $XDG_RUNTIME_DIR/musiccard-lyrics-wide then);
+  - "open":   compact, while any player has a track (playing or paused);
+  - "idle":   narrow, for the resting visualiser when nothing is playing.
 """
-import json, signal, subprocess, sys, time
+import json, os, signal, subprocess, sys, time
+
+WIDE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid()),
+                    "musiccard-lyrics-wide")
 
 
 def has_track():
@@ -32,13 +37,19 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     signal.signal(signal.SIGPIPE, lambda *_: sys.exit(0))
     last = None
+    track, tick = False, 0
     while True:
-        line = json.dumps({"text": " ", "class": "open"} if has_track()
-                          else {"text": " ", "class": "idle"})
+        # players once a second; the lyrics flag (a cheap stat) four times a
+        # second, so the slot follows the widget's width quickly
+        if tick % 4 == 0:
+            track = has_track()
+        tick += 1
+        cls = ("lyrics" if os.path.exists(WIDE) else "open") if track else "idle"
+        line = json.dumps({"text": " ", "class": cls})
         if line != last:
             print(line, flush=True)
             last = line
-        time.sleep(1)
+        time.sleep(0.25)
 
 
 if __name__ == "__main__":
