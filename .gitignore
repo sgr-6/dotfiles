@@ -30,3 +30,6 @@ opencode/.config/opencode/package*.json
 opencode/.config/opencode/.gitignore
 
 wallpapers/
+
+# Local face-unlock tuning kit: contains biometric face models, never commit
+face-unlock-kit/
