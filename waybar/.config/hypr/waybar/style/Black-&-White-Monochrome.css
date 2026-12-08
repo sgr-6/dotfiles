@@ -246,13 +246,13 @@ tooltip label {
 /* Music: Waybar keeps an empty slot; Quickshell (~/.config/quickshell/musiccard)
    draws the ribbon and the scrolling title on top of it. */
 #custom-nowplaying {
-  min-width: 230px;
+  min-width: 460px;
   padding: 0px;
   margin: 0px;
 }
-/* nothing playing: only the resting visualiser (Quickshell idleW = 68) */
+/* nothing playing: only the resting visualiser (Quickshell idleW = 122) */
 #custom-nowplaying.idle {
-  min-width: 68px;
+  min-width: 122px;
 }
 #custom-clipboard {
   padding: 0px 6px;

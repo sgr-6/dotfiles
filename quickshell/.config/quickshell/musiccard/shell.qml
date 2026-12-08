@@ -2,12 +2,15 @@
 //  - Bar widget: a ribbon visualiser (three see-through layers that swell with
 //    the music, drawn per pixel at 60 fps) and the song title, which slides
 //    smoothly when it is too long: pause, walk to the end, pause, return.
+//    With lyrics on (the 󰍬 icon), the title gives way to the line being sung
+//    whenever the song has time-synced lyrics (lyrics.py finds and caches them).
 //    It sits on top of an empty Waybar slot (custom/nowplaying).
 //  - Card: cover art, seek bar and controls, dropping down under the widget.
 // Start: qs -c musiccard -n            (Hyprland starts it from user_startup.lua)
 // Card:  qs -c musiccard ipc call card toggle <x>
-// Lyrics: the 󰍬 icon at the right of the widget, or
-//         qs -c musiccard ipc call lyrics toggle   (lyrics.py fetches and caches)
+// Lyrics: click 󰍬 (or: qs -c musiccard ipc call lyrics toggle) to cycle
+//         bar line -> floating two-line popup (drag it anywhere) -> off;
+//         scroll on 󰍬 to move the timing by 0.25 s (kept per song).
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -29,9 +32,9 @@ ShellRoot {
     property int slotX: 13
     property int slotY: 4
     property int slotH: 24
-    // widths from Waybar CSS: #custom-nowplaying min-width 230, .idle 68
-    readonly property int slotW: 230
-    readonly property int idleW: 68
+    // widths from Waybar CSS: #custom-nowplaying min-width 460, .idle 122
+    readonly property int slotW: 460
+    readonly property int idleW: 122
 
     Process {
         id: barGeo
@@ -121,7 +124,6 @@ ShellRoot {
         function toggle(x: int): void {
             root.cardX = Math.max(6, x);
             root.shown = !root.shown;
-            if (root.shown) root.lyricsShown = false;
         }
         function hide(): void { root.shown = false; }
     }
@@ -154,7 +156,7 @@ ShellRoot {
 
                 Canvas {
                     id: ribbon
-                    Layout.preferredWidth: 56
+                    Layout.preferredWidth: 110
                     Layout.preferredHeight: 18
                     Layout.alignment: Qt.AlignVCenter
                     antialiasing: true
@@ -219,21 +221,49 @@ ShellRoot {
                     clip: true
                     readonly property real overflow: Math.max(0, title.implicitWidth - width)
 
+                    // The song title, or the lyric line being sung. A new line
+                    // fades up from just below.
                     Text {
                         id: title
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.player ? root.player.trackTitle : ""
-                        color: root.playing ? "white" : "#9a9a9a"
+                        readonly property bool isLyric: root.flash === "" && root.lyricLine !== ""
+                        text: root.flash !== "" ? root.flash
+                            : isLyric ? root.lyricLine
+                            : root.player ? root.player.trackTitle : ""
+                        color: root.flash !== "" ? "#9a9a9a" : root.playing ? "white" : "#9a9a9a"
                         font.family: root.mono
-                        font.bold: true
+                        font.bold: !isLyric
                         font.pixelSize: 13
-                        onTextChanged: titleBox.restartWalk()
+                        transform: Translate { id: rise }
+                        onTextChanged: { if (barWin.visible) enter.restart(); titleBox.restartWalk(); }
+                    }
+                    ParallelAnimation {
+                        id: enter
+                        NumberAnimation { target: title; property: "opacity"; from: 0; to: 1; duration: 180 }
+                        NumberAnimation { target: rise; property: "y"; from: 5; to: 0; duration: 220; easing.type: Easing.OutCubic }
                     }
 
                     function restartWalk() {
                         walk.stop();
+                        lyricWalk.stop();
                         title.x = 0;
-                        if (overflow > 0 && barWin.visible) walk.start();
+                        if (overflow <= 0 || !barWin.visible) return;
+                        if (title.isLyric) {
+                            // reach the end of the line just before the next one
+                            lyricWalk.duration = Math.max(400, root.lineDur * 1000 - 900);
+                            if (root.playing) lyricWalk.start();
+                        } else walk.start();
+                    }
+                    SequentialAnimation {
+                        id: lyricWalk
+                        property int duration: 1000
+                        PauseAnimation { duration: 500 }
+                        NumberAnimation {
+                            target: title; property: "x"; from: 0
+                            to: -titleBox.overflow
+                            duration: lyricWalk.duration
+                            easing.type: Easing.InOutSine
+                        }
                     }
                     onOverflowChanged: restartWalk()
                     Connections {
@@ -259,8 +289,8 @@ ShellRoot {
                     }
                 }
 
-                // Lyrics toggle: grey while there are none, white when there
-                // are, inverse while the dropdown is open.
+                // Lyrics mode. Bar: plain icon. Popup: inverse box. Off:
+                // crossed-out microphone. Grey when the song has no synced lyrics.
                 Rectangle {
                     id: lyricBtn
                     visible: root.player !== null
@@ -268,14 +298,14 @@ ShellRoot {
                     Layout.preferredHeight: 18
                     Layout.alignment: Qt.AlignVCenter
                     radius: 0
-                    readonly property bool open: lyricsWin.visible
-                    readonly property bool hot: lyricHover.hovered && root.hasLyrics
-                    color: open ? "white" : hot ? "#2a2a2a" : "transparent"
+                    readonly property bool pop: root.lyricsMode === "float"
+                    color: pop ? "white" : lyricHover.hovered ? "#2a2a2a" : "transparent"
                     Behavior on color { ColorAnimation { duration: 120 } }
                     Text {
                         anchors.centerIn: parent
-                        text: "󰍬"
-                        color: lyricBtn.open ? "black" : root.hasLyrics ? "white" : "#5a5a5a"
+                        text: root.lyricsMode !== "off" ? "󰍬" : "󰍭"
+                        color: lyricBtn.pop ? (root.hasLyrics && root.lyr.synced ? "black" : "#6a6a6a")
+                             : root.lyricsMode !== "off" && root.hasLyrics && root.lyr.synced ? "white" : "#5a5a5a"
                         font.family: root.mono
                         font.pixelSize: 13
                         Behavior on color { ColorAnimation { duration: 120 } }
@@ -294,18 +324,24 @@ ShellRoot {
                     if (m.button === Qt.LeftButton) {
                         const p = lyricBtn.mapFromItem(barMouse, m.x, m.y);
                         if (lyricBtn.visible && p.x >= -4) {
-                            root.toggleLyrics();
+                            root.cycleLyrics();
                             return;
                         }
                         root.cardX = root.slotX;
                         root.shown = !root.shown;
-                        if (root.shown) root.lyricsShown = false;
                     } else {
                         root.player.togglePlaying();
                     }
                 }
                 onWheel: w => {
                     if (!root.player) return;
+                    const p = lyricBtn.mapFromItem(barMouse, w.x, w.y);
+                    if (lyricBtn.visible && p.x >= -4) {
+                        // on 󰍬: up = lyrics sooner, down = later
+                        if (root.hasLyrics && root.lyr.synced && w.angleDelta.y !== 0)
+                            root.nudge(w.angleDelta.y > 0 ? 0.25 : -0.25);
+                        return;
+                    }
                     if (w.angleDelta.y > 0) { if (root.player.canGoPrevious) root.player.previous(); }
                     else if (w.angleDelta.y < 0) { if (root.player.canGoNext) root.player.next(); }
                 }
@@ -533,35 +569,62 @@ ShellRoot {
     }
 
     // ---------- lyrics ----------
-    // lyrics.py looks the song up once per track (LRCLIB, then YouTube Music)
-    // and caches it. Synced lyrics follow the player with one single-shot
-    // timer aimed at the next line, so nothing runs between lines and nothing
-    // at all while the dropdown is closed or the music is paused.
-    property bool lyricsShown: false
+    // lyrics.py looks each song up once (LRCLIB, then YouTube Music) and
+    // caches it. When the song has time-synced lyrics, the bar shows the line
+    // being sung in place of the title. A single-shot timer aimed at the next
+    // line drives it, so nothing runs between lines, while paused or with
+    // lyrics off.
+    // "bar" | "float" | "off", and the popup's place; kept in ~/.cache/musiccard
+    property string lyricsMode: "bar"
+    property int floatX: -1
+    property int floatY: 64
     property var lyr: ({ source: "", synced: false, lines: [], offset: 0 })
     property string lyrFor: ""          // the track `lyr` belongs to
     property string fetchFor: ""        // the track being looked up
     property int curLine: -1
+    property real lineDur: 3            // seconds the current line stays
+    property string flash: ""           // brief note in place of the text (offset)
     readonly property string trackId: player && player.trackTitle
         ? player.trackTitle + "\n" + player.trackArtist : ""
     readonly property bool hasLyrics: lyrFor !== "" && lyrFor === trackId && lyr.lines.length > 0
-    readonly property bool lyricsFetching: lyricsProc.running || lyricsDebounce.running
+    readonly property bool following: lyricsMode !== "off" && hasLyrics && lyr.synced && player !== null
+                                      && (lyricsMode === "float" || barWin.visible)
+    function lineText(i) {
+        return i >= 0 && i < lyr.lines.length ? (lyr.lines[i].s || "♪") : "";
+    }
+    readonly property string lyricLine: following && lyricsMode === "bar" ? lineText(curLine) : ""
     readonly property string lyricsScript:
         Qt.resolvedUrl("lyrics.py").toString().replace("file://", "")
+    readonly property string prefFile:
+        (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/musiccard/lyrics-mode"
 
-    function toggleLyrics() {
-        if (!root.player) return;
-        if (!root.lyricsShown && !root.hasLyrics) {
-            // nothing to show yet: look again (a miss is cached for days, so
-            // this is only a network call for a new song)
-            root.fetchLyrics();
-            return;
+    // prefs file: "<mode> <popup x> <popup y>"
+    Process {
+        running: true
+        command: ["cat", root.prefFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const f = text.trim().split(/\s+/);
+                if (["bar", "float", "off"].indexOf(f[0]) >= 0) root.lyricsMode = f[0];
+                if (f.length >= 3 && !isNaN(+f[1]) && !isNaN(+f[2])) { root.floatX = +f[1]; root.floatY = +f[2]; }
+            }
         }
-        root.lyricsShown = !root.lyricsShown;
-        if (root.lyricsShown) root.shown = false;
+    }
+    Process { id: prefProc }
+    function savePrefs() {
+        prefProc.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" > "$1"', "sh",
+                            root.prefFile, root.lyricsMode + " " + root.floatX + " " + root.floatY];
+        prefProc.running = true;
+    }
+    function cycleLyrics() {
+        root.lyricsMode = root.lyricsMode === "bar" ? "float" : root.lyricsMode === "float" ? "off" : "bar";
+        root.savePrefs();
+        root.syncLine();
     }
 
     onTrackIdChanged: { root.curLine = -1; lyricsDebounce.restart(); }
+    onFollowingChanged: root.syncLine()
+    onLyricsModeChanged: root.syncLine()
     // The browser sends title, artist and length one after another; wait for all.
     Timer { id: lyricsDebounce; interval: 700; onTriggered: root.fetchLyrics() }
 
@@ -580,29 +643,28 @@ ShellRoot {
         id: lyricsProc
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    const r = JSON.parse(text);
-                    root.lyr = r;
-                    root.lyrFor = root.fetchFor;
-                } catch (e) {
-                    root.lyr = { source: "", synced: false, lines: [], offset: 0 };
-                    root.lyrFor = root.fetchFor;
-                }
+                let r = { source: "", synced: false, lines: [], offset: 0 };
+                try { r = JSON.parse(text); } catch (e) {}
+                root.lyr = r;
+                root.lyrFor = root.fetchFor;
             }
         }
         onRunningChanged: {
             if (running) return;
             if (root.fetchFor !== root.trackId) Qt.callLater(root.fetchLyrics);
-            else if (!root.hasLyrics) root.lyricsShown = false;   // none: close
             else Qt.callLater(root.syncLine);
         }
     }
 
     Process { id: offsetProc }
+    Timer { id: flashTimer; interval: 1100; onTriggered: root.flash = "" }
     function nudge(d) {
         const r = Object.assign({}, root.lyr);
         r.offset = Math.round(((r.offset || 0) + d) * 100) / 100;
         root.lyr = r;
+        root.flash = "󰔛 " + (r.offset > 0 ? "+" : r.offset < 0 ? "−" : "±")
+                     + Math.abs(r.offset).toFixed(2) + " s";
+        flashTimer.restart();
         const p = root.player;
         offsetProc.command = ["python3", root.lyricsScript, "offset",
                               p.trackTitle, p.trackArtist || "", String(r.offset)];
@@ -622,12 +684,14 @@ ShellRoot {
     }
     function syncLine() {
         lineTimer.stop();
-        if (!lyricsWin.visible || !root.hasLyrics || !root.lyr.synced || !root.player) return;
+        if (!root.following) return;
+        const L = root.lyr.lines;
         const t = root.player.position + (root.lyr.offset || 0);
-        root.curLine = root.lineAt(t);
-        if (!root.player.isPlaying) return;
-        const L = root.lyr.lines, n = root.curLine + 1;
-        if (n >= L.length) return;
+        const i = root.lineAt(t), n = i + 1;
+        root.lineDur = n < L.length ? Math.max(0.5, L[n].t - Math.max(t, i >= 0 ? L[i].t : t))
+                                    : 4;
+        root.curLine = i;
+        if (!root.player.isPlaying || n >= L.length) return;
         lineTimer.interval = Math.max(40, Math.ceil((L[n].t - t) * 1000) + 20);
         lineTimer.start();
     }
@@ -635,7 +699,7 @@ ShellRoot {
     // Re-check now and then for seeks the browser did not announce.
     Timer {
         interval: 2500; repeat: true
-        running: lyricsWin.visible && root.playing && root.lyr.synced
+        running: root.following && root.playing
         onTriggered: root.syncLine()
     }
     Connections {
@@ -645,238 +709,129 @@ ShellRoot {
         function onIsPlayingChanged() { root.syncLine(); }
     }
 
+    IpcHandler {
+        target: "lyrics"
+        function toggle(): void { root.cycleLyrics(); }
+        function mode(m: string): void {
+            if (["bar", "float", "off"].indexOf(m) < 0) return;
+            root.lyricsMode = m; root.savePrefs(); root.syncLine();
+        }
+    }
+
+    // ---------- floating lyrics popup ----------
+    // Current line (white) over the next one (grey). It sits on the overlay
+    // layer, so it stays above every window, fullscreen included. Drag it
+    // anywhere; the place is kept. It never takes keyboard focus.
     PanelWindow {
-        id: lyricsWin
-        visible: root.lyricsShown && root.hasLyrics && !root.fullscreen
+        id: floatWin
+        visible: root.lyricsMode === "float" && root.following
         anchors { top: true; left: true }
-        margins { top: 6; left: root.slotX }
-        exclusionMode: ExclusionMode.Normal
+        margins {
+            left: root.floatX >= 0 ? root.floatX
+                : Math.max(0, Math.round(((floatWin.screen ? floatWin.screen.width : 1920) - floatWin.implicitWidth) / 2))
+            top: root.floatY
+        }
+        exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "musiclyrics"
-        // Three lines: the one before, the one being sung, the one after.
-        readonly property int rowH: 26
-        implicitWidth: 420
-        implicitHeight: 52 + 3 * rowH + 12
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        implicitWidth: 560
+        implicitHeight: 62
         color: "transparent"
-        onVisibleChanged: {
-            if (visible) { lyricView.follow = true; root.syncLine(); lyricView.recenter(false); }
-            else lineTimer.stop();
-        }
-
-        HyprlandFocusGrab {
-            windows: [lyricsWin, barWin]
-            active: lyricsWin.visible
-            onCleared: root.lyricsShown = false
-        }
 
         Rectangle {
             anchors.fill: parent
             color: "black"
-            border.color: "#3a3a3a"
+            border.color: drag.pressed ? "white" : "#3a3a3a"
             border.width: 1
             radius: 0
+            Behavior on border.color { ColorAnimation { duration: 120 } }
 
-            // header: song, where the lyrics came from, sync offset
-            RowLayout {
-                id: head
-                anchors { left: parent.left; right: parent.right; top: parent.top
-                          leftMargin: 12; rightMargin: 10; topMargin: 9 }
-                height: 34
-                spacing: 8
+            Column {
+                id: pair
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
+                          leftMargin: 16; rightMargin: 16 }
+                spacing: 3
+                transform: Translate { id: pairRise }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.player ? root.player.trackTitle : ""
-                        color: "white"
-                        font.family: root.mono; font.bold: true; font.pixelSize: 13
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.player ? root.player.trackArtist : ""
-                        color: "#8a8a8a"
-                        font.family: root.mono; font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
+                Text {
+                    id: nowLine
+                    width: parent.width
+                    text: root.lineText(root.curLine) || (root.player ? root.player.trackTitle : "")
+                    color: root.playing ? "white" : "#9a9a9a"
+                    font.family: root.mono; font.bold: true; font.pixelSize: 16
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 11
+                    onTextChanged: if (floatWin.visible) swap.restart()
                 }
-
-                component Chip: Rectangle {
-                    id: chip
-                    property string label
-                    property bool button: false
-                    signal clicked()
-                    implicitWidth: chipText.implicitWidth + 12
-                    implicitHeight: 20
-                    radius: 0
-                    color: button && chipMa.containsMouse ? "white" : "black"
-                    border.color: button && chipMa.containsMouse ? "white" : "#3a3a3a"
-                    border.width: 1
-                    Text {
-                        id: chipText
-                        anchors.centerIn: parent
-                        text: chip.label
-                        color: chip.button && chipMa.containsMouse ? "black"
-                             : chip.button ? "white" : "#8a8a8a"
-                        font.family: root.mono; font.pixelSize: 10; font.bold: chip.button
-                    }
-                    MouseArea {
-                        id: chipMa
-                        anchors.fill: parent
-                        enabled: chip.button
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: chip.clicked()
-                    }
-                }
-
-                RowLayout {
-                    spacing: -1          // shared 1 px borders
-                    visible: root.lyr.synced
-                    Chip { label: "−"; button: true; implicitWidth: 20; onClicked: root.nudge(-0.25) }
-                    Chip {
-                        readonly property real o: root.lyr.offset || 0
-                        label: (o > 0 ? "+" : o < 0 ? "−" : "±") + Math.abs(o).toFixed(2) + "s"
-                    }
-                    Chip { label: "+"; button: true; implicitWidth: 20; onClicked: root.nudge(0.25) }
-                }
-                Chip {
-                    label: (root.lyr.synced ? "SYNCED" : "PLAIN") + " · " + (root.lyr.source || "")
+                Text {
+                    width: parent.width
+                    text: root.lineText(root.curLine + 1)
+                    color: "#6a6a6a"
+                    font.family: root.mono; font.pixelSize: 12
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 10
                 }
             }
+            // the next line moves up into place
+            ParallelAnimation {
+                id: swap
+                NumberAnimation { target: pair; property: "opacity"; from: 0.25; to: 1; duration: 200 }
+                NumberAnimation { target: pairRise; property: "y"; from: 8; to: 0; duration: 260; easing.type: Easing.OutCubic }
+            }
 
+            // Drag to move. The window shifts under the pointer, so the
+            // pointer's offset from where it was pressed is the step to take.
+            MouseArea {
+                id: drag
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                property real px: 0
+                property real py: 0
+                onPressed: m => {
+                    px = m.x; py = m.y;
+                    if (root.floatX < 0) root.floatX = floatWin.margins.left;
+                }
+                onPositionChanged: m => {
+                    if (!pressed || m.buttons !== Qt.LeftButton) return;
+                    const W = floatWin.screen ? floatWin.screen.width : 1920;
+                    const H = floatWin.screen ? floatWin.screen.height : 1080;
+                    root.floatX = Math.max(0, Math.min(W - floatWin.implicitWidth, Math.round(root.floatX + m.x - px)));
+                    root.floatY = Math.max(0, Math.min(H - floatWin.implicitHeight, Math.round(root.floatY + m.y - py)));
+                }
+                onReleased: root.savePrefs()
+                // middle-click: play/pause, like the bar widget
+                onClicked: m => { if (m.button === Qt.MiddleButton && root.player) root.player.togglePlaying(); }
+            }
+
+            // × on hover: back to lyrics in the bar
             Rectangle {
-                id: rule
-                anchors { left: parent.left; right: parent.right; top: head.bottom
-                          leftMargin: 1; rightMargin: 1; topMargin: 8 }
-                height: 1
-                color: "#242424"
-            }
-
-            Flickable {
-                id: lyricView
-                anchors { left: parent.left; right: parent.right; top: rule.bottom; bottom: parent.bottom
-                          leftMargin: 14; rightMargin: 14; topMargin: 6; bottomMargin: 7 }
-                clip: true
-                contentWidth: width
-                contentHeight: lines.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                // pad so the first and last lines can sit in the middle
-                readonly property real pad: root.lyr.synced ? (height - lyricsWin.rowH) / 2 : 0
-                property bool follow: true
-
-                function recenter(animate) {
-                    if (!root.lyr.synced || !follow) return;
-                    const it = rep.itemAt(Math.max(0, root.curLine));
-                    if (!it) return;
-                    const target = Math.max(0, Math.min(contentHeight - height,
-                                   it.y + it.height / 2 - height / 2));
-                    glide.stop();
-                    if (animate) { glide.to = target; glide.start(); }
-                    else contentY = target;
+                anchors { top: parent.top; right: parent.right; margins: 1 }
+                width: 18; height: 18
+                radius: 0
+                visible: drag.containsMouse || closeMa.containsMouse
+                color: closeMa.containsMouse ? "white" : "black"
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰅖"
+                    color: closeMa.containsMouse ? "black" : "#8a8a8a"
+                    font.family: root.mono; font.pixelSize: 11
                 }
-                NumberAnimation {
-                    id: glide
-                    target: lyricView; property: "contentY"
-                    duration: 350; easing.type: Easing.OutCubic
-                }
-                Connections {
-                    target: root
-                    function onCurLineChanged() { lyricView.recenter(true); }
-                    function onLyrChanged() { lyricView.contentY = 0; lyricView.follow = true; lyricView.recenter(false); }
-                }
-                // Scrolling by hand pauses following for a few seconds.
-                onMovementStarted: { glide.stop(); follow = false; resume.restart(); }
-                Timer { id: resume; interval: 4000; onTriggered: { lyricView.follow = true; lyricView.recenter(true); } }
-                WheelHandler {
-                    onWheel: e => {
-                        glide.stop();
-                        lyricView.follow = false; resume.restart();
-                        lyricView.contentY = Math.max(0, Math.min(lyricView.contentHeight - lyricView.height,
-                                                    lyricView.contentY - e.angleDelta.y / 2));
-                    }
-                }
-
-                Column {
-                    id: lines
-                    width: lyricView.width
-                    topPadding: lyricView.pad
-                    bottomPadding: lyricView.pad
-                    spacing: 0
-
-                    Repeater {
-                        id: rep
-                        model: root.lyr.lines
-                        delegate: Text {
-                            id: line
-                            required property var modelData
-                            required property int index
-                            readonly property bool synced: root.lyr.synced
-                            readonly property int dist: root.curLine < 0 ? 3 : Math.abs(index - root.curLine)
-                            readonly property bool current: synced && index === root.curLine
-                            width: lines.width
-                            height: lyricsWin.rowH
-                            text: modelData.s !== "" ? modelData.s : (synced ? "♪" : " ")
-                            // one row per line: long lines shrink, then elide
-                            elide: Text.ElideRight
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 11
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            font.family: root.mono
-                            font.pixelSize: 14
-                            font.bold: current
-                            color: !synced ? "#cfcfcf"
-                                 : current ? "white"
-                                 : lineMa.containsMouse ? "#bdbdbd" : "#6a6a6a"
-                            opacity: !synced || current ? 1 : Math.max(0.3, 1 - dist * 0.25)
-                            Behavior on color { ColorAnimation { duration: 260 } }
-                            Behavior on opacity { NumberAnimation { duration: 260 } }
-
-                            MouseArea {
-                                id: lineMa
-                                anchors.fill: parent
-                                enabled: line.synced && root.player !== null && root.player.canSeek
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.player.position = Math.max(0, line.modelData.t - (root.lyr.offset || 0) + 0.05);
-                                    lyricView.follow = true;
-                                    Qt.callLater(root.syncLine);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // soft fade at the top and bottom edges of the lyrics
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; top: rule.bottom; leftMargin: 1; rightMargin: 1 }
-                height: 8
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "black" }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-            }
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                          leftMargin: 1; rightMargin: 1; bottomMargin: 1 }
-                height: 8
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 1; color: "black" }
+                MouseArea {
+                    id: closeMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { root.lyricsMode = "bar"; root.savePrefs(); }
                 }
             }
         }
-    }
-
-    IpcHandler {
-        target: "lyrics"
-        function toggle(): void { root.toggleLyrics(); }
-        function hide(): void { root.lyricsShown = false; }
     }
 }
