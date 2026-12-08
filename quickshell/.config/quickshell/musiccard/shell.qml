@@ -8,9 +8,10 @@
 //  - Card: cover art, seek bar and controls, dropping down under the widget.
 // Start: qs -c musiccard -n            (Hyprland starts it from user_startup.lua)
 // Card:  qs -c musiccard ipc call card toggle <x>
-// Lyrics: click 󰍬 (or: qs -c musiccard ipc call lyrics toggle) to cycle
-//         bar line -> floating two-line popup (drag it anywhere) -> off;
-//         scroll on 󰍬 to move the timing by 0.25 s (kept per song).
+// Lyrics: in the bar by default. Click 󰍬 (or: qs -c musiccard ipc call lyrics
+//         toggle) to move them to a floating two-line popup (drag it anywhere);
+//         click again or its × to bring them back. Right-click 󰍬: lyrics off/on.
+//         Scroll on 󰍬 to move the timing by 0.25 s (kept per song).
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -91,6 +92,8 @@ ShellRoot {
             const n = event.name;
             if (((n === "openlayer" || n === "closelayer") && event.data === "waybar")
                 || n === "monitoradded" || n === "monitorremoved") remeasure.restart();
+            if (n === "fullscreen" || n === "workspace" || n === "focusedmon"
+                || n === "closewindow" || n === "movewindow") fsCheck.restart();
         }
     }
     Component.onCompleted: { remeasure.restart(); tellWaybar(); }
@@ -108,8 +111,20 @@ ShellRoot {
         return best;
     }
     readonly property bool playing: player !== null && player.isPlaying
-    readonly property bool fullscreen: Hyprland.focusedWorkspace !== null
-                                       && Hyprland.focusedWorkspace.hasFullscreen
+    // Hide only for real fullscreen. Hyprland counts a maximized window as
+    // "hasFullscreen" too (mode 1), but Waybar stays visible then, so ask which
+    // mode it is (2 = fullscreen) whenever the workspace's state may change.
+    readonly property bool wsHasFs: Hyprland.focusedWorkspace !== null
+                                    && Hyprland.focusedWorkspace.hasFullscreen
+    property bool realFs: false
+    readonly property bool fullscreen: wsHasFs && realFs
+    onWsHasFsChanged: fsCheck.restart()
+    Timer { id: fsCheck; interval: 80; onTriggered: { fsProc.running = false; fsProc.running = root.wsHasFs; } }
+    Process {
+        id: fsProc
+        command: ["sh", "-c", 'ws=$(hyprctl -j activeworkspace | jq .id) && hyprctl -j clients | jq --argjson ws "$ws" "any(.[]; .workspace.id == \\$ws and .fullscreen == 2)"']
+        stdout: StdioCollector { onStreamFinished: root.realFs = text.trim() === "true" }
+    }
 
     function fmt(s) {
         if (!isFinite(s) || s < 0) s = 0;
@@ -343,12 +358,13 @@ ShellRoot {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: m => {
                     if (!root.player) return;
+                    const p = lyricBtn.mapFromItem(barMouse, m.x, m.y);
+                    if (lyricBtn.visible && p.x >= -4 && m.button !== Qt.MiddleButton) {
+                        if (m.button === Qt.LeftButton) root.togglePopup();
+                        else root.setLyricsMode(root.lyricsMode === "off" ? "bar" : "off");
+                        return;
+                    }
                     if (m.button === Qt.LeftButton) {
-                        const p = lyricBtn.mapFromItem(barMouse, m.x, m.y);
-                        if (lyricBtn.visible && p.x >= -4) {
-                            root.cycleLyrics();
-                            return;
-                        }
                         root.cardX = root.slotX;
                         root.shown = !root.shown;
                     } else {
@@ -627,7 +643,8 @@ ShellRoot {
         stdout: StdioCollector {
             onStreamFinished: {
                 const f = text.trim().split(/\s+/);
-                if (["bar", "float", "off"].indexOf(f[0]) >= 0) root.lyricsMode = f[0];
+                // the popup is opened on demand; every start is in the bar
+                if (f[0] === "off") root.lyricsMode = "off";
                 if (f.length >= 3 && !isNaN(+f[1]) && !isNaN(+f[2])) { root.floatX = +f[1]; root.floatY = +f[2]; }
             }
         }
@@ -638,11 +655,13 @@ ShellRoot {
                             root.prefFile, root.lyricsMode + " " + root.floatX + " " + root.floatY];
         prefProc.running = true;
     }
-    function cycleLyrics() {
-        root.lyricsMode = root.lyricsMode === "bar" ? "float" : root.lyricsMode === "float" ? "off" : "bar";
+    function setLyricsMode(m) {
+        root.lyricsMode = m;
         root.savePrefs();
         root.syncLine();
     }
+    // 󰍬: bar <-> popup (from "off" it turns lyrics back on, in the popup)
+    function togglePopup() { root.setLyricsMode(root.lyricsMode === "float" ? "bar" : "float"); }
 
     onTrackIdChanged: { root.curLine = -1; lyricsDebounce.restart(); }
     onFollowingChanged: root.syncLine()
@@ -733,7 +752,7 @@ ShellRoot {
 
     IpcHandler {
         target: "lyrics"
-        function toggle(): void { root.cycleLyrics(); }
+        function toggle(): void { root.togglePopup(); }
         function mode(m: string): void {
             if (["bar", "float", "off"].indexOf(m) < 0) return;
             root.lyricsMode = m; root.savePrefs(); root.syncLine();
