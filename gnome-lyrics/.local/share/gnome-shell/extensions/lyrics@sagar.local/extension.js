@@ -450,7 +450,10 @@ class LyricsButton extends PanelMenu.Button {
         this._offsetBox.visible = this._lyr.synced;
         this._showOffset();
         this._list.destroy_all_children();
-        this._list.style = this._lyr.synced ? null : 'padding: 8px 0;';
+        // two empty rows above and below let the first and last lines reach
+        // the middle (padding on the list would shrink the visible window)
+        const spacer = () => new St.Widget({style_class: this._lyr.synced ? 'lyrics-spacer' : 'lyrics-spacer-plain'});
+        this._list.add_child(spacer());
         this._rows = this._lyr.lines.map((l, i) => {
             const row = new St.Button({
                 style_class: 'lyrics-row',
@@ -462,15 +465,17 @@ class LyricsButton extends PanelMenu.Button {
                 text: l.s || (this._lyr.synced ? '♪' : ' '),
                 style_class: 'lyrics-row-label',
                 x_expand: true,
+                y_align: Clutter.ActorAlign.CENTER,
             });
-            label.clutter_text.line_wrap = true;
-            label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+            // one line per row, so the list shows exactly five rows
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             row.set_child(label);
             if (this._lyr.synced)
                 row.connect('clicked', () => this._seekTo(l.t));
             this._list.add_child(row);
             return row;
         });
+        this._list.add_child(spacer());
         this._paintRows();
     }
 
@@ -482,8 +487,10 @@ class LyricsButton extends PanelMenu.Button {
             const current = synced && i === this._cur;
             if (current) row.add_style_pseudo_class('current');
             else row.remove_style_pseudo_class('current');
+            // five lines show: the current one in full, its neighbours
+            // fading with distance
             row.ease({
-                opacity: !synced || current ? 255 : Math.max(80, 255 - d * 45),
+                opacity: !synced ? 255 : [255, 150, 70][d] ?? 30,
                 duration: 250,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });

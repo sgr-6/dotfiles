@@ -51,14 +51,19 @@
   color: rgba(255, 255, 255, 0.6);
 }
 
+/* five one-line rows (2.2em each), the current one in the middle */
 .lyrics-scroll {
-  height: 300px;
+  height: 11em;
 }
-.lyrics-list {
-  padding: 130px 0;          /* lets the first and last lines reach the middle */
+.lyrics-spacer {
+  height: 4.4em;             /* two rows: lets the first and last lines reach the middle */
+}
+.lyrics-spacer-plain {
+  height: 8px;
 }
 .lyrics-row {
-  padding: 4px 10px;
+  height: 2.2em;
+  padding: 0 10px;
   border-radius: 9px;
 }
 .lyrics-row:hover {
