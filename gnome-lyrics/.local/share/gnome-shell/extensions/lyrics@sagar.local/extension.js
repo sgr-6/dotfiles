@@ -213,6 +213,7 @@ class LyricsPopup extends St.Widget {
     }
 
     _savePos() {
+        dbg(`popup moved to ${this.x},${this.y}`);
         try {
             GLib.mkdir_with_parents(GLib.path_get_dirname(POP_FILE), 0o755);
             GLib.file_set_contents(POP_FILE, `${this.x} ${this.y}\n`);
@@ -222,6 +223,7 @@ class LyricsPopup extends St.Widget {
     // ---- mouse: drag with the left button, middle = play/pause, right = close ----
     vfunc_button_press_event(event) {
         const b = event.get_button();
+        dbg(`popup press ${b}`);
         if (b === Clutter.BUTTON_MIDDLE) { this._owner._player?.playPause(); return Clutter.EVENT_STOP; }
         if (b === Clutter.BUTTON_SECONDARY) { this._owner.setPopup(false); return Clutter.EVENT_STOP; }
         if (b !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
@@ -241,6 +243,7 @@ class LyricsPopup extends St.Widget {
     }
 
     vfunc_button_release_event(event) {
+        dbg(`popup release ${event.get_button()} drag=${!!this._drag}`);
         if (!this._drag || event.get_button() !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
         this._endDrag();
         this._savePos();
@@ -316,8 +319,10 @@ class LyricsButton extends PanelMenu.Button {
 
         this._popOpen = false;
         this._pop = new LyricsPopup(this);
-        // right-click on the lyric line: the floating popup (left-click stays
-        // the dropdown, through PanelMenu.Button's own primary-button gesture)
+        // right-click on the lyric line: the floating popup. PanelMenu.Button's
+        // own click gesture takes any button in GNOME 50, so limit it to the
+        // left one (the dropdown); otherwise it wins the right-click too.
+        this._clickGesture?.set_required_button?.(Clutter.BUTTON_PRIMARY);
         this._rightClick = new Clutter.ClickGesture({
             required_button: Clutter.BUTTON_SECONDARY,
             recognize_on_press: true,
@@ -327,6 +332,22 @@ class LyricsButton extends PanelMenu.Button {
             if (this._lyr.synced) this.setPopup(!this._popOpen);
         });
         this.add_action(this._rightClick);
+        if (DEBUG) {
+            this.connect('captured-event', (_a, ev) => {
+                const t = ev.type();
+                if (t === Clutter.EventType.BUTTON_PRESS || t === Clutter.EventType.BUTTON_RELEASE)
+                    dbg(`captured ${t === Clutter.EventType.BUTTON_PRESS ? 'press' : 'release'} button ${ev.get_button()}`);
+                return Clutter.EVENT_PROPAGATE;
+            });
+            this.menu.connect('open-state-changed', (_m, o) => dbg(`menu ${o ? 'open' : 'closed'}`));
+            this._stageDbg = global.stage.connect('captured-event', (_a, ev) => {
+                if (ev.type() !== Clutter.EventType.BUTTON_PRESS) return Clutter.EVENT_PROPAGATE;
+                const [x, y] = ev.get_coords();
+                const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+                dbg(`stage press ${ev.get_button()} at ${Math.round(x)},${Math.round(y)} on ${hit?.constructor?.name}:${hit?.name ?? ''}:${hit?.style_class ?? ''} pop=${this._pop.x},${this._pop.y} ${this._pop.width}x${this._pop.height} vis=${this._pop.visible} mapped=${this._pop.mapped} parent=${this._pop.get_parent()?.name}`);
+                return Clutter.EVENT_PROPAGATE;
+            });
+        }
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) { this._renderMenu(); this._center(false); }
@@ -545,6 +566,11 @@ class LyricsButton extends PanelMenu.Button {
             this._lyr = r;
             this._lyrFor = this._fetchFor;
             dbg(`fetched ${r.source || 'none'} synced=${r.synced} lines=${r.lines.length}`);
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+                const [bx, by] = this.get_transformed_position();
+                dbg(`button at ${Math.round(bx)},${Math.round(by)} ${Math.round(this.width)}x${Math.round(this.height)} visible=${this.visible}`);
+                return GLib.SOURCE_REMOVE;
+            });
             if (DEBUG === 'popup' && r.synced && !this._openedOnce) {
                 this._openedOnce = true;
                 this.setPopup(true);
@@ -679,6 +705,7 @@ class LyricsButton extends PanelMenu.Button {
     destroy() {
         this._cancel.cancel();
         this._clearTimers();
+        if (this._stageDbg) global.stage.disconnect(this._stageDbg);
         this._pop.destroy();
         if (this._debounce) { GLib.source_remove(this._debounce); this._debounce = 0; }
         this._bus.signal_unsubscribe(this._nameSub);
