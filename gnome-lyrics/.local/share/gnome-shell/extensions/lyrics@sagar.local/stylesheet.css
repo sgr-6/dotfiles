@@ -73,31 +73,32 @@
   color: #ffffff;
 }
 
-/* floating popup (right-click the lyric line): text only; the glass fades
-   in on hover. Blur and tint follow blur-my-shell's panel (near-square). */
+/* floating popup (right-click the lyric line): text only; a smoked glass
+   panel, like GNOME's OSD bubbles, fades in on hover and while dragging. */
 .lyrics-pop-glass {
-  background-color: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  background-color: rgba(30, 30, 30, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 18px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
 }
 .lyrics-pop-text {
   spacing: 4px;
-  padding: 0 24px;
+  padding: 0 26px;
 }
 .lyrics-pop-now {
   text-align: center;
   font-size: 22px;
   font-weight: 800;
   color: #ffffff;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 .lyrics-pop-now:paused {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.7);
 }
 .lyrics-pop-next {
   text-align: center;
-  font-size: 15px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.62);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
