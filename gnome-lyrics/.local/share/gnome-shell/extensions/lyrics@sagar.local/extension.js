@@ -15,6 +15,8 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
+import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -27,7 +29,8 @@ const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 const SCRIPT = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'lyrics-fetch']);
 const DRIFT_CHECK_S = 10;
 // LYRICS_LINE_DEBUG=1 in gnome-shell's environment logs what the extension
-// does (used by the headless test); "open" also opens the dropdown once.
+// does (used by the headless test); "open" also opens the dropdown once,
+// "popup" the floating popup.
 const DEBUG = GLib.getenv('LYRICS_LINE_DEBUG') ?? '';
 const dbg = msg => { if (DEBUG) console.log(`lyrics-line: ${msg}`); };
 
@@ -90,6 +93,11 @@ class Player {
             });
     }
 
+    playPause() {
+        this._bus.call(this.busName, MPRIS_PATH, PLAYER_IFACE, 'PlayPause', null, null,
+            Gio.DBusCallFlags.NONE, 1000, null, null);
+    }
+
     setPosition(seconds) {
         if (!this.meta.trackId) return;
         this._bus.call(this.busName, MPRIS_PATH, PLAYER_IFACE, 'SetPosition',
@@ -102,6 +110,157 @@ class Player {
         this._bus.signal_unsubscribe(this._seekSub);
     }
 }
+
+// ---------- floating popup (right-click the lyric line) ----------
+// Just the current line and the next one, with a soft shadow. Hovering it
+// fades in a frosted glass panel (GNOME's own blur, like blur-my-shell's
+// panel) to show it can be dragged. It sits above all windows, fullscreen
+// included; drag it anywhere and the place is kept. Middle-click: play or
+// pause. Right-click: close.
+const POP_W = 720;
+const POP_H = 96;
+const POP_FILE = GLib.build_filenamev([GLib.get_user_cache_dir(), 'musiccard', 'gnome-lyrics-popup']);
+
+function setCursor(name) {
+    try { global.display.set_cursor(Meta.Cursor[name] ?? Meta.Cursor.DEFAULT); } catch (e) { /* cosmetic */ }
+}
+
+const LyricsPopup = GObject.registerClass(
+class LyricsPopup extends St.Widget {
+    _init(owner) {
+        super._init({
+            style_class: 'lyrics-pop',
+            reactive: true,
+            track_hover: true,
+            layout_manager: new Clutter.BinLayout(),
+            width: POP_W,
+            height: POP_H,
+            visible: false,
+        });
+        this._owner = owner;
+
+        // glass: blurred background + tint, hidden until hovered
+        this._blur = new St.Widget({x_expand: true, y_expand: true, opacity: 0});
+        this._blur.add_effect(new Shell.BlurEffect({
+            mode: Shell.BlurMode.BACKGROUND, radius: 30, brightness: 0.9,
+        }));
+        this._tint = new St.Widget({style_class: 'lyrics-pop-glass', x_expand: true, y_expand: true, opacity: 0});
+        this.add_child(this._blur);
+        this.add_child(this._tint);
+
+        const text = new St.BoxLayout({
+            vertical: true, x_expand: true, y_expand: true,
+            x_align: Clutter.ActorAlign.FILL, y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'lyrics-pop-text',
+        });
+        this._now = new St.Label({style_class: 'lyrics-pop-now', x_expand: true});
+        this._next = new St.Label({style_class: 'lyrics-pop-next', x_expand: true});
+        for (const l of [this._now, this._next]) {
+            l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            text.add_child(l);
+        }
+        this._text = text;
+        this.add_child(text);
+
+        this.connect('notify::hover', () => this._glass(this.hover || !!this._grab));
+        this._loadPos();
+        Main.layoutManager.addTopChrome(this, {trackFullscreen: false});
+    }
+
+    _glass(on) {
+        for (const a of [this._blur, this._tint])
+            a.ease({opacity: on ? 255 : 0, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+
+    setLines(now, next, playing, animate) {
+        if (this._now.text !== now) {
+            this._now.text = now;
+            this._next.text = next;
+            if (animate && this.visible) {
+                this._text.opacity = 80;
+                this._text.translation_y = 8;
+                this._text.ease({opacity: 255, translation_y: 0, duration: 260,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            }
+        } else {
+            this._next.text = next;
+        }
+        if (playing) this._now.remove_style_pseudo_class('paused');
+        else this._now.add_style_pseudo_class('paused');
+    }
+
+    // ---- position ----
+    _monitor() { return Main.layoutManager.primaryMonitor; }
+
+    _loadPos() {
+        const m = this._monitor();
+        let x = m.x + Math.round((m.width - POP_W) / 2), y = m.y + m.height - POP_H - 110;
+        try {
+            const [ok, bytes] = GLib.file_get_contents(POP_FILE);
+            if (ok) {
+                const [sx, sy] = new TextDecoder().decode(bytes).trim().split(/\s+/).map(Number);
+                if (Number.isFinite(sx) && Number.isFinite(sy)) { x = sx; y = sy; }
+            }
+        } catch (e) { /* first run */ }
+        this._place(x, y);
+    }
+
+    _place(x, y) {
+        const m = this._monitor();
+        this.set_position(
+            Math.round(Math.max(m.x, Math.min(m.x + m.width - POP_W, x))),
+            Math.round(Math.max(m.y, Math.min(m.y + m.height - POP_H, y))));
+    }
+
+    _savePos() {
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(POP_FILE), 0o755);
+            GLib.file_set_contents(POP_FILE, `${this.x} ${this.y}\n`);
+        } catch (e) { logError(e, 'lyrics-line'); }
+    }
+
+    // ---- mouse: drag with the left button, middle = play/pause, right = close ----
+    vfunc_button_press_event(event) {
+        const b = event.get_button();
+        if (b === Clutter.BUTTON_MIDDLE) { this._owner._player?.playPause(); return Clutter.EVENT_STOP; }
+        if (b === Clutter.BUTTON_SECONDARY) { this._owner.setPopup(false); return Clutter.EVENT_STOP; }
+        if (b !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
+        const [sx, sy] = event.get_coords();
+        this._drag = {dx: sx - this.x, dy: sy - this.y};
+        this._grab = global.stage.grab(this);
+        setCursor('MOVE');
+        this._glass(true);
+        return Clutter.EVENT_STOP;
+    }
+
+    vfunc_motion_event(event) {
+        if (!this._drag) return Clutter.EVENT_PROPAGATE;
+        const [sx, sy] = event.get_coords();
+        this._place(sx - this._drag.dx, sy - this._drag.dy);
+        return Clutter.EVENT_STOP;
+    }
+
+    vfunc_button_release_event(event) {
+        if (!this._drag || event.get_button() !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
+        this._endDrag();
+        this._savePos();
+        return Clutter.EVENT_STOP;
+    }
+
+    _endDrag() {
+        this._drag = null;
+        this._grab?.dismiss();
+        this._grab = null;
+        setCursor('DEFAULT');
+        this._glass(this.hover);
+    }
+
+    destroy() {
+        if (this._drag) this._endDrag();
+        Main.layoutManager.removeChrome(this);
+        super.destroy();
+    }
+});
 
 const LyricsButton = GObject.registerClass(
 class LyricsButton extends PanelMenu.Button {
@@ -155,9 +314,29 @@ class LyricsButton extends PanelMenu.Button {
                 } catch (e) { logError(e, 'lyrics-line'); }
             });
 
+        this._popOpen = false;
+        this._pop = new LyricsPopup(this);
+
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) { this._renderMenu(); this._center(false); }
         });
+    }
+
+    // right-click on the lyric line: the floating popup; other clicks: the dropdown
+    vfunc_event(event) {
+        if (event.type() === Clutter.EventType.BUTTON_PRESS
+            && event.get_button() === Clutter.BUTTON_SECONDARY) {
+            if (this._lyr.synced) this.setPopup(!this._popOpen);
+            return Clutter.EVENT_STOP;
+        }
+        return super.vfunc_event(event);
+    }
+
+    setPopup(open) {
+        this._popOpen = open;
+        dbg(`popup ${open ? 'open' : 'closed'}`);
+        if (open && this.menu.isOpen) this.menu.close();
+        this._update(true);
     }
 
     // ---------- menu ----------
@@ -364,6 +543,11 @@ class LyricsButton extends PanelMenu.Button {
             this._lyr = r;
             this._lyrFor = this._fetchFor;
             dbg(`fetched ${r.source || 'none'} synced=${r.synced} lines=${r.lines.length}`);
+            if (DEBUG === 'popup' && r.synced && !this._openedOnce) {
+                this._openedOnce = true;
+                this.setPopup(true);
+                dbg(`popup at ${this._pop.x},${this._pop.y} visible=${this._pop.visible} now="${this._pop._now.text}" next="${this._pop._next.text}"`);
+            }
             if (DEBUG === 'open' && r.lines.length && !this._openedOnce) {
                 this._openedOnce = true;
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => { this.menu.open(); dbg(`menu open rows=${this._rows?.length}`); return GLib.SOURCE_REMOVE; });
@@ -451,6 +635,18 @@ class LyricsButton extends PanelMenu.Button {
     _update(moved = false) {
         const has = this._hasLyrics();
         this.visible = has;
+        const popUp = this._popOpen && has && this._lyr.synced;
+        if (this._pop.visible !== popUp) {
+            this._pop.visible = popUp;
+            if (popUp) this._pop.opacity = 0;
+            this._pop.ease({opacity: 255, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }
+        if (popUp) {
+            const L = this._lyr.lines, c = this._cur;
+            const line = i => (i >= 0 && i < L.length ? (L[i].s || '♪') : '');
+            this._pop.setLines(line(c) || (this._player?.meta.title ?? ''), line(c + 1),
+                !!this._player?.playing, moved);
+        }
         if (!has) {
             if (this.menu.isOpen) this.menu.close();
             return;
@@ -481,6 +677,7 @@ class LyricsButton extends PanelMenu.Button {
     destroy() {
         this._cancel.cancel();
         this._clearTimers();
+        this._pop.destroy();
         if (this._debounce) { GLib.source_remove(this._debounce); this._debounce = 0; }
         this._bus.signal_unsubscribe(this._nameSub);
         for (const p of this._players.values()) p.destroy();
