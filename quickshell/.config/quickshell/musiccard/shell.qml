@@ -3,7 +3,7 @@
 //    the music, a shader redrawn at 60 fps) and the song title, which slides
 //    smoothly when it is too long: pause, walk to the end, pause, return.
 //    With lyrics on (the 󰍬 icon), the title gives way to the line being sung
-//    whenever the song has time-synced lyrics (lyrics.py finds and caches them).
+//    whenever the song has time-synced lyrics (lyrics-fetch finds and caches them).
 //    It sits on top of an empty Waybar slot (custom/nowplaying).
 //  - Card: cover art, seek bar and controls, dropping down under the widget.
 // Start: qs -c musiccard -n            (Hyprland starts it from user_startup.lua)
@@ -578,7 +578,7 @@ ShellRoot {
     }
 
     // ---------- lyrics ----------
-    // lyrics.py looks each song up once (LRCLIB, then YouTube Music) and
+    // lyrics-fetch looks each song up once (LRCLIB, then YouTube Music) and
     // caches it. When the song has time-synced lyrics, the bar shows the line
     // being sung in place of the title. A single-shot timer aimed at the next
     // line drives it, so nothing runs between lines, while paused or with
@@ -602,8 +602,8 @@ ShellRoot {
         return i >= 0 && i < lyr.lines.length ? (lyr.lines[i].s || "♪") : "";
     }
     readonly property string lyricLine: following && lyricsMode === "bar" ? lineText(curLine) : ""
-    readonly property string lyricsScript:
-        Qt.resolvedUrl("lyrics.py").toString().replace("file://", "")
+    // shared with the GNOME extension; stow package "lyrics"
+    readonly property string lyricsScript: Quickshell.env("HOME") + "/.local/bin/lyrics-fetch"
     readonly property string prefFile:
         (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/musiccard/lyrics-mode"
 
