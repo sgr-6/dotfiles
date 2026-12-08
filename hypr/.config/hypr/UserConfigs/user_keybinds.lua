@@ -151,3 +151,6 @@ unbind("SUPER CTRL SHIFT", "W")  -- was: wlogout dynamic wallpaper selector
 -- SCREENSHOT MENU (plain Print, like GNOME; KooL only bound Print with modifiers)
 -- =============================================================================
 bind("", "Print", exec_cmd("$HOME/.config/hypr/UserScripts/ScreenshotMenu.sh"), { description = "screenshot menu" })
+
+unbind("SUPER", "L")
+bind("SUPER", "L", exec_cmd("$HOME/.config/hypr/scripts/LockScreen.sh"), { description = "lock screen" })

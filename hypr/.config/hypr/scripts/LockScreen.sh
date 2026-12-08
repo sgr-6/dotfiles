@@ -13,12 +13,12 @@ pkill -x wlogout 2>/dev/null || true
 
 # 2. Lock screen: delegate to hypridle if active; fallback to direct hyprlock if inactive
 if pgrep -x hypridle >/dev/null 2>&1; then
-    # hypridle handles lock_cmd (pidof hyprlock || hyprlock) upon receiving the D-Bus signal
+    # hypridle handles lock_cmd (pidof hyprlock || hyprlock wrapper) upon receiving the D-Bus signal
     loginctl lock-session
 else
-    # hypridle is dead (e.g. Waybar idle inhibitor active); start hyprlock directly
+    # hypridle is dead (e.g. Waybar idle inhibitor active); start the notifier wrapper directly
     if ! pgrep -x hyprlock >/dev/null 2>&1; then
-        hyprlock -q &
+        "$HOME/.config/hypr/scripts/hyprlock-face-notify.sh" -q &
         disown
     fi
     # Keep systemd-logind session state synchronized
