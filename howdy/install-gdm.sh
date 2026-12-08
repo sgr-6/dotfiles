@@ -56,7 +56,7 @@ if [[ $MODE == remove ]]; then render remove >"$NEW"; else render install >"$NEW
 if [[ $MODE != remove ]]; then
   say "Checking the new gdm-password stack with the real PAM modules (sandbox)..."
   chmod 0644 "$NEW"
-  sudo -u "$SUDO_USER" /usr/bin/python3 -I tests/test_pam_stack.py --stack "$NEW" | tail -1 | tee /dev/stderr | grep -q ' 0 failed' ||
+  sudo -u "$SUDO_USER" /usr/bin/python3 -I tests/test_pam_stack.py --stack "$NEW" --setcred | tail -1 | tee /dev/stderr | grep -q ' 0 failed' ||
     { say "sandbox test failed; nothing changed"; exit 1; }
 fi
 say ""; say "Change to $PAM_FILE:"; diff -u "$PAM_FILE" "$NEW" || true

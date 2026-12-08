@@ -27,6 +27,10 @@ does not replace it: it inserts the marked block from `gdm/howdy-block.pam` afte
 It runs the sandbox test against the exact result, backs up, verifies, and restores on failure.
 Re-running is safe; `--remove` restores the original file byte for byte.
 
+- At login GDM also calls `pam_setcred`, and `pam_howdy` returns `PAM_IGNORE` there, so a plain
+  `sufficient pam_howdy.so` makes GDM drop every face login and scan again (camera on/off loop,
+  then a timeout). The block therefore follows each `pam_howdy` line with `sufficient pam_permit.so`,
+  reachable only when that `pam_howdy` line succeeded. `test_pam_stack.py --setcred` checks it.
 - **Login by face does not unlock GNOME Keyring**, so apps that keep secrets there (Wi-Fi,
   browsers, Electron apps) ask for your password once after a face login. A password login
   still unlocks it.

@@ -6,7 +6,7 @@ pam_faildelay, ...), but pam_howdy is replaced by a scripted fake that returns a
 of face results. The conversation plays the user: it answers password prompts from a queue, the
 way hyprlock submits what you typed when you press Enter.
 
-  tests/test_pam_stack.py [--stack FILE]   logic tests (fake face results); default pam.d/hyprlock
+  tests/test_pam_stack.py [--stack FILE] [--setcred]   logic tests (fake face results); default pam.d/hyprlock;\n                                     --setcred also checks pam_setcred after a face login (GDM needs it)
   tests/test_pam_stack.py --live     plus: first scan forced to fail, then the REAL pam_howdy re-scan
                                      after an empty Enter (look at the screen)
 """
@@ -20,6 +20,8 @@ libpam = ctypes.CDLL("libpam.so.0")
 libpam.pam_start_confdir.argtypes = [c_char_p, c_char_p, POINTER(I.PamConv), c_char_p, POINTER(I.PamHandle)]
 libpam.pam_authenticate.argtypes = [I.PamHandle, c_int]
 libpam.pam_end.argtypes = [I.PamHandle, c_int]
+libpam.pam_setcred.argtypes = [I.PamHandle, c_int]
+SETCRED = []
 libpam.pam_strerror.argtypes = [I.PamHandle, c_int]; libpam.pam_strerror.restype = c_char_p
 helper = ctypes.CDLL(None)
 
@@ -75,7 +77,9 @@ def run(service_text, faces, answers):
     assert rc == 0, rc
     rc = libpam.pam_authenticate(h, 0)
     dt = time.time() - t0
+    cred = libpam.pam_setcred(h, 0x0002) if rc == 0 else None   # PAM_ESTABLISH_CRED, as GDM does at login
     libpam.pam_end(h, rc)
+    SETCRED.append(cred)
     return rc, dt, prompts, sum(1 for _ in open(calls))
 
 
@@ -94,8 +98,12 @@ S = stack(new); O = stack(old) if old else None
 print(f"stack: {stack_file}")
 r = run(S, [0], [])
 check("face matches at lock -> unlocked, no prompt", r[0] == 0 and r[2] == [] and r[3] == 1, r)
+if "--setcred" in sys.argv:
+    check("  ...login can establish credentials (GDM pam_setcred)", SETCRED[-1] == 0, f"setcred={SETCRED[-1]}")
 r = run(S, [1, 0], [""])
 check("face fails, empty Enter -> re-scan -> unlocked", r[0] == 0 and len(r[2]) == 1 and r[3] == 2, r)
+if "--setcred" in sys.argv:
+    check("  ...login can establish credentials (GDM pam_setcred)", SETCRED[-1] == 0, f"setcred={SETCRED[-1]}")
 check("  ...with no failure delay (< 1 s)", r[1] < 1.0, f"{r[1]:.2f}s")
 r = run(S, [1, 1], [""])
 check("face fails twice -> fails (password still required)", r[0] != 0 and len(r[2]) == 1 and r[3] == 2, r)
