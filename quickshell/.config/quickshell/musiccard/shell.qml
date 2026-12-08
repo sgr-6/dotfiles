@@ -734,26 +734,28 @@ ShellRoot {
     // Current line (white) over the next one (grey). It sits on the overlay
     // layer, so it stays above every window, fullscreen included. Drag it
     // anywhere; the place is kept. It never takes keyboard focus.
+    // The window covers the whole screen but only the box takes input (mask),
+    // and dragging moves the box inside it. Moving the window itself lagged a
+    // frame behind the pointer, so the drag overshot and jumped about.
     PanelWindow {
         id: floatWin
         visible: root.lyricsMode === "float" && root.following
-        anchors { top: true; left: true }
-        margins {
-            left: root.floatX >= 0 ? root.floatX
-                : Math.max(0, Math.round(((floatWin.screen ? floatWin.screen.width : 1920) - floatWin.implicitWidth) / 2))
-            top: root.floatY
-        }
+        anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "musiclyrics"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        implicitWidth: 560
-        implicitHeight: 62
         color: "transparent"
+        mask: Region { item: box }
 
         Rectangle {
-            anchors.fill: parent
+            id: box
+            width: 560
+            height: 62
+            x: root.floatX >= 0 ? Math.min(root.floatX, Math.max(0, floatWin.width - width))
+                : Math.max(0, Math.round((floatWin.width - width) / 2))
+            y: Math.min(root.floatY, Math.max(0, floatWin.height - height))
             color: "black"
             border.color: drag.pressed ? "white" : "#3a3a3a"
             border.width: 1
@@ -797,8 +799,8 @@ ShellRoot {
                 NumberAnimation { target: pairRise; property: "y"; from: 8; to: 0; duration: 260; easing.type: Easing.OutCubic }
             }
 
-            // Drag to move. The window shifts under the pointer, so the
-            // pointer's offset from where it was pressed is the step to take.
+            // Drag to move: the box follows the pointer, keeping the spot
+            // where it was grabbed under it.
             MouseArea {
                 id: drag
                 anchors.fill: parent
@@ -809,14 +811,12 @@ ShellRoot {
                 property real py: 0
                 onPressed: m => {
                     px = m.x; py = m.y;
-                    if (root.floatX < 0) root.floatX = floatWin.margins.left;
                 }
                 onPositionChanged: m => {
                     if (!pressed || m.buttons !== Qt.LeftButton) return;
-                    const W = floatWin.screen ? floatWin.screen.width : 1920;
-                    const H = floatWin.screen ? floatWin.screen.height : 1080;
-                    root.floatX = Math.max(0, Math.min(W - floatWin.implicitWidth, Math.round(root.floatX + m.x - px)));
-                    root.floatY = Math.max(0, Math.min(H - floatWin.implicitHeight, Math.round(root.floatY + m.y - py)));
+                    // box.x + m.x is the pointer in screen terms: the window never moves
+                    root.floatX = Math.max(0, Math.min(floatWin.width - box.width, Math.round(box.x + m.x - px)));
+                    root.floatY = Math.max(0, Math.min(floatWin.height - box.height, Math.round(box.y + m.y - py)));
                 }
                 onReleased: root.savePrefs()
                 // middle-click: play/pause, like the bar widget; right-click: back to the bar
