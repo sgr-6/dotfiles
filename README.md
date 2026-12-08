@@ -163,7 +163,9 @@ Press `SUPER + H` for the hint window or `SUPER + SHIFT + K` for the searchable 
 
 GDM and GNOME are intentionally left installed. The exported GNOME settings are in `gnome/dconf.ini`.
 
-Only load the export if you want to reproduce the GNOME configuration:
+Update the export with `gnome/export-dconf.sh` (it leaves out location, recently used folders
+and window state, since this repo is public; `--diff` previews it). Only load the export if you
+want to reproduce the GNOME configuration:
 
 ```bash
 dconf load / < ~/dotfiles/gnome/dconf.ini
