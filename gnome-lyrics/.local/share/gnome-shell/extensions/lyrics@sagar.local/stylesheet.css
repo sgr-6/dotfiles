@@ -74,12 +74,13 @@
 }
 
 /* floating popup (right-click the lyric line): text only; a smoked glass
-   panel, like GNOME's OSD bubbles, fades in on hover and while dragging. */
+   panel, like GNOME's OSD bubbles, fades in on hover and while dragging.
+   No drop shadow on the glass: it left faint outlines where the popup had
+   been. A tight dark text shadow keeps the lines readable on pale wallpapers. */
 .lyrics-pop-glass {
   background-color: rgba(30, 30, 30, 0.42);
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 18px;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
 }
 .lyrics-pop-text {
   spacing: 4px;
@@ -90,7 +91,7 @@
   font-size: 22px;
   font-weight: 800;
   color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 1);
 }
 .lyrics-pop-now:paused {
   color: rgba(255, 255, 255, 0.7);
@@ -98,7 +99,7 @@
 .lyrics-pop-next {
   text-align: center;
   font-size: 16px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 1);
 }

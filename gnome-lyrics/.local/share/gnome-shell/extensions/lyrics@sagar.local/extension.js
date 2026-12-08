@@ -118,10 +118,10 @@ class Player {
 // pause. Right-click: close.
 const POP_W = 720;
 const POP_H = 96;
-// clear space around the glass, inside the popup's own area: the glass's
-// shadow draws outside the glass, and anything drawn outside an actor's area
-// is not repainted when it moves, which left faint old outlines on screen
-const POP_PAD = 32;
+// a little clear space around the glass, inside the popup's own area, so
+// nothing it draws (the text shadow) falls outside what GNOME repaints
+// when it moves. The glass has no drop shadow: it left faint outlines.
+const POP_PAD = 8;
 const POP_FILE = GLib.build_filenamev([GLib.get_user_cache_dir(), 'musiccard', 'gnome-lyrics-popup']);
 
 function setCursor(name) {
@@ -164,7 +164,10 @@ class LyricsPopup extends St.Widget {
         this._text = text;
         this.add_child(text);
 
-        this.connect('notify::hover', () => this._glass(this.hover || !!this._grab));
+        this.connect('notify::hover', () => {
+            dbg(`popup hover ${this.hover}`);
+            this._glass(this.hover || !!this._grab);
+        });
         this._loadPos();
         Main.layoutManager.addTopChrome(this, {trackFullscreen: false});
     }
@@ -185,9 +188,11 @@ class LyricsPopup extends St.Widget {
             this._now.text = now;
             this._next.text = next;
             if (animate && this.visible) {
-                this._text.opacity = 80;
-                this._text.translation_y = 8;
-                this._text.ease({opacity: 255, translation_y: 0, duration: 260,
+                // a short slide with only a slight dim: a deep fade read as
+                // a blink on every new line
+                this._text.opacity = 200;
+                this._text.translation_y = 6;
+                this._text.ease({opacity: 255, translation_y: 0, duration: 220,
                     mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
             }
         } else {
