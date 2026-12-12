@@ -42,9 +42,9 @@ turn_off() {
 case "${1:-}" in
   status)
     if is_on; then
-      printf '%s\n' '{"text": "", "alt": "activated", "class": "activated", "tooltip": "Stay awake: ON\nNo screen off, sleep, lid or power-button action"}'
+      printf '%s\n' '{"text": "", "alt": "activated", "class": "activated", "tooltip": "Stay awake: ON\nNo screen off, sleep, lid or power-button action"}'
     else
-      printf '%s\n' '{"text": "", "alt": "deactivated", "class": "deactivated", "tooltip": "Stay awake: OFF"}'
+      printf '%s\n' '{"text": "", "alt": "deactivated", "class": "deactivated", "tooltip": "Stay awake: OFF"}'
     fi
     ;;
   toggle) if is_on; then turn_off; else turn_on; fi ;;
