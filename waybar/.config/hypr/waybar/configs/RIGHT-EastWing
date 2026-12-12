@@ -32,7 +32,7 @@
 
 "modules-center": [
 	"hyprland/submap",
-	"idle_inhibitor",
+	"custom/idle_inhibitor",
 	"hyprland/workspaces",
 ],
 

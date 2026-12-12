@@ -132,6 +132,7 @@ tooltip {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
@@ -263,7 +264,8 @@ tooltip {
 
 #custom-hypridle,
 #custom-lock,
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
     color: @teal;
     border-bottom: 8px solid rgba(0, 0, 0, 0.2);
 }
@@ -287,7 +289,8 @@ tooltip {
 
 /*-----Indicators----*/
 #custom-hypridle.notactive,
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
     color: #39FF14;
     border-bottom: 8px solid rgba(0, 0, 0, 0.2);
 }

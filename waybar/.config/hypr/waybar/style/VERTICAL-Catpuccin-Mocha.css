@@ -79,6 +79,7 @@ tooltip label {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
@@ -141,7 +142,8 @@ tooltip label {
   padding-left: 6px;
 }
 
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
   color: @pink;
   border-bottom: 0px solid rgba(0, 0, 0, 0.2);
 }

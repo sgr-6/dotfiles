@@ -78,7 +78,7 @@
    
 "modules-left": [
     "custom/lock",
-    "idle_inhibitor",   
+    "custom/idle_inhibitor",   
     ],
     
 "modules-center": [

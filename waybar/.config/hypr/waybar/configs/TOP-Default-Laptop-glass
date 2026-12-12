@@ -39,7 +39,7 @@
 	"hyprland/workspaces#rw",
 	"clock",
 	"custom/weather2",
-	"idle_inhibitor",	
+	"custom/idle_inhibitor",	
 	"custom/hint",	
 	],
 

@@ -54,6 +54,7 @@ window#waybar {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
@@ -140,7 +141,8 @@ window#waybar {
 
 /*-----Indicators----*/
 #custom-hypridle.notactive,
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
   color: #39ff14;
   border-bottom: 0px solid yellow;
 }

@@ -97,6 +97,19 @@
 	"tooltip-format": "Check KooL Dots update\nIf available",
 },
 
+// Stay-awake toggle. Replaces the built-in idle_inhibitor, which only paused
+// the idle timers: this holds a logind lock, so screen off, suspend, the lid
+// switch and the power button are all ignored while it is on.
+"custom/idle_inhibitor": {
+	"format": "{}",
+	"return-type": "json",
+	"escape": false,
+	"exec-on-event": true,
+	"interval": 30,
+	"exec": "$HOME/.config/hypr/scripts/IdleInhibit.sh status",
+	"on-click": "$HOME/.config/hypr/scripts/IdleInhibit.sh toggle"
+},
+
 // Hypridle inhibitor
 "custom/hypridle": {
 	"format": "󱫗 ",

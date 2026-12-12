@@ -21,7 +21,7 @@
 	"custom/separator#blank",
 	"custom/hypr_layout",
 	"custom/separator#blank",
-        "idle_inhibitor",
+        "custom/idle_inhibitor",
         "custom/separator#blank",
         "tray",
         "connections",

@@ -37,7 +37,7 @@
 "modules-center": [
 	"hyprland/submap",
 	"clock",
-	"idle_inhibitor",
+	"custom/idle_inhibitor",
 	],
 "modules-right": [
 	"group/mobo_drawer",

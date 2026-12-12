@@ -31,7 +31,7 @@
 	"hyprland/submap",
 	"hyprland/workspaces#min",
 	"clock#simple",
-	"idle_inhibitor",
+	"custom/idle_inhibitor",
 	],
 
 "modules-right": [

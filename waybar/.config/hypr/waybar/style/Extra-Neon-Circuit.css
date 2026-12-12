@@ -91,6 +91,7 @@ tooltip {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
@@ -186,7 +187,8 @@ tooltip {
     margin-right: 5px;
 }
 
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
     color: #94e2d5;
     border-radius: 20px;
     border-style: solid;
@@ -195,7 +197,8 @@ tooltip {
     margin-right: 0px;
 }
 
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
 	color: #39FF14;
 }
 

@@ -139,7 +139,8 @@ border-radius: 0 10px 10px 0;
 margin: 5px 5px 5px 0;
 }
 
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
 background-color: @accent-purple;
 color: @bg-black;
 border-radius: 10px;
@@ -148,7 +149,8 @@ padding: 0 10px;
 font-size: 20px;
 }
 
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
 background-color: @accent-green;
 }
 
