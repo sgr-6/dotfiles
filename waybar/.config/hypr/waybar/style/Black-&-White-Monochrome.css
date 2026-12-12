@@ -101,6 +101,7 @@ tooltip label {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
@@ -162,12 +163,14 @@ tooltip label {
 }
 /*-----Indicators----*/
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #custom-nightlight.off,
 #pulseaudio.muted {
   color: #7a7a7a;
 }
 #custom-hypridle.notactive,
 #idle_inhibitor.activated,
+#custom-idle_inhibitor.activated,
 #custom-nightlight.on {
   color: white;
 }
@@ -355,7 +358,8 @@ tooltip label {
 /* Even spacing, measured on screen: 11 px inside each box edge, about 14 px
    between items. Some Nerd Font icons (eye, power) are wider than their
    character cell and spill into the padding on the right, so those get more. */
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
   padding: 0px 13px 0px 6px;
 }
 #custom-power {

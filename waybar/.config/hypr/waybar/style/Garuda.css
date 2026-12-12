@@ -42,6 +42,7 @@ window#waybar {
 #cpu,
 #memory,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #temperature,
 #backlight,
 #network,
@@ -124,7 +125,8 @@ window#waybar {
     color: #e20548;
 }
 
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
     color: #ebcb8b;
 }
 

@@ -42,7 +42,7 @@
 	"custom/separator#line",
 	"hyprland/workspaces#roman",
 	"custom/separator#dot-line",
-	"idle_inhibitor",	
+	"custom/idle_inhibitor",	
 	"custom/hint",	
 	], 
 

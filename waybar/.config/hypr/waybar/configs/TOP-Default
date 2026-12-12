@@ -43,7 +43,7 @@
 	"custom/separator#dot-line",
 	"custom/weather2",
 	"custom/separator#dot-line",
-	"idle_inhibitor",	
+	"custom/idle_inhibitor",	
 	"custom/hint",	
 	],
 

@@ -137,6 +137,7 @@ tooltip label {
 #custom-hypridle,
 #custom-hypr_layout,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #clock {
   color: #b8cc52;
   background: #0f1419;
@@ -147,7 +148,8 @@ tooltip label {
 
 /*-----Indicators----*/
 #custom-hypridle.notactive,
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
   color: #39ff14;
   border-top: 6px solid rgba(26, 27, 38, 0);
 }

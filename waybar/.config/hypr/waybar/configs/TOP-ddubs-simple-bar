@@ -39,7 +39,7 @@
 	"custom/swaync",
 	"hyprland/workspaces#rw",
 	"clock",
-	"idle_inhibitor",
+	"custom/idle_inhibitor",
 	],
 
 "modules-right": [

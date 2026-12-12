@@ -37,7 +37,7 @@
 "modules-center": [
 	"hyprland/submap",
 	"clock#forest",
-	"idle_inhibitor",
+	"custom/idle_inhibitor",
 	],
 "modules-right": [
 	"cpu#forest",

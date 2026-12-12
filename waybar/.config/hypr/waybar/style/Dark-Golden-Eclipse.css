@@ -43,6 +43,7 @@ window#waybar.hidden {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
@@ -122,7 +123,8 @@ window#waybar.hidden {
 
 /*-----Indicators----*/
 #custom-hypridle.notactive,
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
   color: cyan;
   border-top: 8px solid rgba(0, 0, 0, 0.2);
 }

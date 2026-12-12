@@ -138,6 +138,7 @@ window#waybar.empty #window {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
@@ -204,7 +205,8 @@ window#waybar.empty #window {
 	margin-left: 12px;
 }
 
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
     margin-right: 15px;
     /* NOTE: Waybar v14+ ignores % font-size values */
     font-size: 102%;
@@ -213,7 +215,8 @@ window#waybar.empty #window {
     border-bottom: 0px solid @foreground;
 }
 
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
     margin-right: 15px;
     /* NOTE: Waybar v14+ ignores % font-size values */
     font-size: 100%;

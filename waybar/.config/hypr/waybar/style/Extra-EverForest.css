@@ -222,7 +222,8 @@ window#waybar.hidden {
 
 #custom-hypridle,
 #custom-hypr_layout,
-#idle_inhibitor {
+#idle_inhibitor,
+#custom-idle_inhibitor {
   padding: 0px 5px;
   border-radius: 5px;
   margin-left: 5px;
@@ -232,7 +233,8 @@ window#waybar.hidden {
 }
 /*-----Indicators----*/
 #custom-hypridle.notactive,
-#idle_inhibitor.activated {
+#idle_inhibitor.activated,
+#custom-idle_inhibitor.activated {
   background-color: @fg;
   border-bottom: 8px solid rgba(0, 0, 0, 0.2);
   color: @bg0;
@@ -279,6 +281,7 @@ window#waybar.hidden {
 #cpu,
 #disk,
 #idle_inhibitor,
+#custom-idle_inhibitor,
 #keyboard-state,
 #memory,
 #submap,
