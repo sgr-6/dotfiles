@@ -36,14 +36,22 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
 hl.env("XCURSOR_SIZE", "24")
 
--- NVIDIA specific environment variables (enabled by detector when Nvidia GPU present)
-hl.env("LIBVA_DRIVER_NAME", "nvidia")
-hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-hl.env("NVD_BACKEND", "direct")
-hl.env("GSK_RENDERER", "ngl")
-
--- VM / Software rendering fallback (enabled by detector in VM)
-hl.env("WLR_RENDERER_ALLOW_SOFTWARE", "1")
+-- NVIDIA / VM variables turned off (2026-12-24). KooL's detector enabled them
+-- because an NVIDIA GPU exists, but on this laptop the Intel iGPU drives the
+-- screen and the RTX 3050 should stay asleep:
+--  * LIBVA_DRIVER_NAME=nvidia broke hardware video decoding (no NVIDIA VA-API
+--    driver is installed), so every video was decoded on the CPU. Unset, libva
+--    picks Intel's iHD driver.
+--  * __GLX_VENDOR_LIBRARY_NAME=nvidia sent X11 OpenGL apps to the NVIDIA GPU.
+--  * NVD_BACKEND only matters for the NVIDIA VA-API driver.
+--  * GSK_RENDERER=ngl is an old name (GTK 4.22 calls it "gl"); GTK's default,
+--    the same one GNOME uses, is fine on Intel.
+--  * WLR_RENDERER_ALLOW_SOFTWARE is a VM-only fallback.
+-- hl.env("LIBVA_DRIVER_NAME", "nvidia")
+-- hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+-- hl.env("NVD_BACKEND", "direct")
+-- hl.env("GSK_RENDERER", "ngl")
+-- hl.env("WLR_RENDERER_ALLOW_SOFTWARE", "1")
 
 -- Fix for missing mime-info database error
 local current_data_dirs = os.getenv("XDG_DATA_DIRS") or ""
