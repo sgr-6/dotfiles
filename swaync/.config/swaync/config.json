@@ -35,6 +35,7 @@
     "notifications"
   ],
   "widget-config": {
+    "notifications": { "vexpand": true },
     "title": {
       "text": "notifications",
       "clear-all-button": true,

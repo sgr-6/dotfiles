@@ -155,6 +155,24 @@ bind("", "Print", exec_cmd("$HOME/.config/hypr/UserScripts/ScreenshotMenu.sh"), 
 unbind("SUPER", "L")
 bind("SUPER", "L", exec_cmd("$HOME/.config/hypr/scripts/LockScreen.sh"), { description = "lock screen" })
 
+-- the system bind points at UserScripts/WallpaperRandom.sh, which does not exist; the script is in scripts/
+unbind("CTRL ALT", "W")
+bind("CTRL ALT", "W", exec_cmd("$HOME/.config/hypr/scripts/WallpaperRandom.sh"), { description = "random wallpaper" })
+
+-- KooL binds Super+Tab twice (group tab and workspace): in a group both ran. Super+Tab is now
+-- workspaces only; the group tabs move to Super+Alt+Tab (Super+Ctrl+Tab is the Hyprview overview)
+for _, k in ipairs({ "Tab", "tab", "TAB" }) do   -- KooL binds both spellings; unbind matches the exact one
+  unbind("SUPER", k)
+  unbind("SUPER SHIFT", k)
+end
+bind("SUPER", "Tab", dispatch("workspace", "m+1"), { description = "next workspace" })
+bind("SUPER SHIFT", "Tab", dispatch("workspace", "m-1"), { description = "previous workspace" })
+bind("SUPER ALT", "Tab", dispatch("changegroupactive", "f"), { description = "Change Group Forward" })
+bind("SUPER ALT SHIFT", "Tab", dispatch("changegroupactive", "b"), { description = "Change Group Back" })
+
 -- >>> fedora-assistant (voice assistant; remove with ~/Projects/fedora-assistant/uninstall.sh)
+-- KooL binds Super+Alt+Space to "float all windows"; without this both would run on every press
+unbind("SUPER ALT", "SPACE")
+unbind("SUPER ALT", "space")
 bind("SUPER ALT", "space", exec_cmd("$HOME/.local/bin/fedora-ctl listen"), { description = "Fedora: push to talk" })
 -- <<< fedora-assistant

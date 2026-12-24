@@ -46,7 +46,7 @@ button:focus, button:active, button:hover {
 }
 
 #suspend {
-    background-image: image(url("./icons/suspend.png"));
+    background-image: image(url("./icons/sleep.png"));
 }
 
 #hibernate {
@@ -54,9 +54,9 @@ button:focus, button:active, button:hover {
 }
 
 #shutdown {
-    background-image: image(url("./icons/shutdown.png"));
+    background-image: image(url("./icons/power.png"));
 }
 
 #reboot {
-    background-image: image(url("./icons/reboot.png"));
+    background-image: image(url("./icons/restart.png"));
 }

@@ -17,20 +17,14 @@
     "keybind" : "u"
 }
 {
-    "label" : "hibernate",
-    "action" : "systemctl hibernate",
-    "text" : "Hibernate",
-    "keybind" : "h"
-}
-{
     "label" : "shutdown",
-    "action" : "systemctl poweroff",
+    "action" : "awww kill >/dev/null 2>&1; systemctl poweroff",
     "text" : "Shutdown",
     "keybind" : "s"
 }
 {
     "label" : "reboot",
-    "action" : "systemctl reboot",
+    "action" : "awww kill >/dev/null 2>&1; systemctl reboot",
     "text" : "Reboot",
     "keybind" : "r"
 }
