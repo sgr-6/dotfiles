@@ -105,8 +105,9 @@ local startup_commands = {
   -- Music widget on the bar (pixel visualiser + scrolling title) and its card.
   "qs -c musiccard -n",
   -- >>> fedora-assistant (voice assistant)
-  "qs -c fedora -n",
-  "sleep 2; systemctl --user restart fedora-assistant.service",
+  -- each line does nothing on a machine without the assistant
+  "[ -d ~/.config/quickshell/fedora ] && qs -c fedora -n",
+  "systemctl --user -q is-enabled fedora-assistant.service && sleep 2 && systemctl --user restart fedora-assistant.service",
   -- <<< fedora-assistant
 }
 
