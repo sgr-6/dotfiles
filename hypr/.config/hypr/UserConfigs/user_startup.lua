@@ -104,6 +104,10 @@ local startup_commands = {
   "$HOME/.config/hypr/scripts/MonitorWatcher.sh",
   -- Music widget on the bar (pixel visualiser + scrolling title) and its card.
   "qs -c musiccard -n",
+  -- >>> fedora-assistant (voice assistant)
+  "qs -c fedora -n",
+  "sleep 2; systemctl --user restart fedora-assistant.service",
+  -- <<< fedora-assistant
 }
 
 local function run_startup_commands()

@@ -370,3 +370,8 @@ tooltip label {
 #custom-nightlight {
   padding: 1px 7px 1px 5px;
 }
+
+/* >>> fedora-assistant */
+#custom-fedora { padding: 0px 6px; }
+#custom-fedora.ptt, #custom-fedora.off, #custom-fedora.stopped { opacity: 0.5; }
+/* <<< fedora-assistant */

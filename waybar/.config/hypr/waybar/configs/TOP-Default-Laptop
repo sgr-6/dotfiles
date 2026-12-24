@@ -37,6 +37,9 @@
 "modules-right": [
 	"tray",
 	"custom/clipboard",
+	// >>> fedora-assistant
+	"custom/fedora",
+	// <<< fedora-assistant
 	"custom/fan",
 	"group/laptop",
 	"group/mobo_drawer",
