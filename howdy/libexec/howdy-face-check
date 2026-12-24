@@ -1,0 +1,114 @@
+#!/usr/bin/python3 -I
+"""howdy-face-check [USER] - one Howdy face scan, as the calling user; exit 0 when the face matches.
+
+For the hyprlock lock screen, which runs as you, not as root: /etc/pam.d/hyprlock runs it through
+pam_exec when you press Enter on an empty field, and hyprlock-face-watch.sh runs it beside the
+password field. It runs Howdy's own comparison (/usr/share/howdy/compare.py), so certainty, timeout
+and dark threshold come from /etc/howdy/config.ini, and it honours [core] disabled and
+abort_if_lid_closed the way pam_howdy does. One scan at a time: a second caller waits for the
+camera. SIGTERM stops the scan and frees the camera at once. A match touches
+/run/user/UID/howdy-face-last-ok, so the lock wrapper can say "Face unlock successful".
+
+Exit codes: Howdy's (0 match, 10 no face model, 11 timeout / no match, 12 aborted, 13 too dark,
+14 camera not available), plus 20 lid closed, 21 camera busy, 22 Howdy disabled.
+"""
+import configparser
+import fcntl
+import glob
+import os
+import pwd
+import signal
+import sys
+import syslog
+import time
+
+CONFIG = "/etc/howdy/config.ini"
+PYTHON = "/usr/bin/python3"
+COMPARE = "/usr/share/howdy/compare.py"
+LID_CLOSED, BUSY, DISABLED = 20, 21, 22
+WHY = {0: "face matched", 10: "no face model", 11: "timeout, no match", 12: "aborted",
+       13: "image too dark", 14: "camera not available", LID_CLOSED: "lid closed",
+       BUSY: "camera busy", DISABLED: "Howdy disabled"}
+child = 0         # pid of the running compare.py
+spawning = False  # posix_spawn() in progress: a stop request waits until child is known
+pending = 0
+
+
+def stop(signum, _frame):
+    """SIGTERM/SIGINT/SIGHUP: end the scan (camera off), then exit. Only plain os calls here:
+    nothing that takes a lock the interrupted main code might be holding."""
+    global pending
+    if spawning and not child:
+        pending = signum
+        return
+    if child:
+        try:
+            os.kill(child, signal.SIGTERM)
+            for _ in range(40):   # up to 2 s
+                if os.waitpid(child, os.WNOHANG)[0]:
+                    break
+                time.sleep(0.05)
+            else:
+                os.kill(child, signal.SIGKILL)
+        except (ProcessLookupError, ChildProcessError):
+            pass
+    os._exit(128 + signum)
+
+
+def main(user):
+    global child, spawning
+    cfg = configparser.ConfigParser(interpolation=None, strict=False)
+    cfg.read(CONFIG)
+    if cfg.getboolean("core", "disabled", fallback=False):
+        return DISABLED
+    if cfg.getboolean("core", "abort_if_lid_closed", fallback=True):
+        for state in glob.glob("/proc/acpi/button/lid/*/state"):
+            try:
+                with open(state) as f:
+                    if "closed" in f.read():
+                        return LID_CLOSED
+            except OSError:
+                pass
+
+    run = f"/run/user/{os.getuid()}"
+    if not os.access(run, os.W_OK):
+        run = "/tmp"
+    lock = open(os.path.join(run, "howdy-face.lock"), "a")
+    deadline = time.monotonic() + 12
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if time.monotonic() > deadline:
+                return BUSY
+            time.sleep(0.1)
+
+    # like pam_howdy: a minimal environment (no display, so no auth UI window)
+    env = {"PATH": "/usr/bin:/bin"}
+    env.update({k: v for k, v in os.environ.items() if k in ("LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES")})
+    os.chdir("/")
+    null = [(os.POSIX_SPAWN_OPEN, fd, os.devnull, os.O_RDWR, 0) for fd in (0, 1, 2)]
+    spawning = True
+    child = os.posix_spawn(PYTHON, [PYTHON, COMPARE, user], env, file_actions=null)
+    spawning = False
+    if pending:
+        stop(pending, None)
+    rc = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+    child = 0
+    if rc < 0:   # compare.py was killed by a signal
+        rc = 12
+    if rc == 0:
+        with open(os.path.join(run, "howdy-face-last-ok"), "w"):
+            pass
+    return rc
+
+
+if __name__ == "__main__":
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, stop)
+    who = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get("PAM_USER") or pwd.getpwuid(os.getuid()).pw_name)
+    rc = main(who)
+    syslog.openlog("howdy-face-check", 0, syslog.LOG_AUTHPRIV)
+    syslog.syslog(syslog.LOG_INFO if rc == 0 else syslog.LOG_NOTICE, f"{who}: {WHY.get(rc, f'exit code {rc}')}")
+    sys.exit(rc)

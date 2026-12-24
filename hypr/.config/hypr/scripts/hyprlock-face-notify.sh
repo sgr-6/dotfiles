@@ -1,12 +1,27 @@
 #!/usr/bin/env bash
+# hyprlock-face-notify.sh - lock with hyprlock; face unlock runs beside the password field.
+#
+# Run by hypridle (lock_cmd) and LockScreen.sh; arguments go to hyprlock. hyprlock asks for the
+# password at once while hyprlock-face-watch.sh scans your face: whichever is first unlocks.
+# Afterwards this stops a scan that is still running (camera off) and, when your face unlocked
+# the screen, shows "Face unlock successful".
 set -u
 
-start="$(date --iso-8601=seconds)"
+mark=/run/user/$(id -u)/howdy-face-last-ok   # howdy-face-check touches it on every face match
+start=$(date +%s)
+
 hyprlock "$@" &
 pid=$!
+"$HOME/.config/hypr/scripts/hyprlock-face-watch.sh" --lock "$pid" &
+watch=$!
 
 status=0
 wait "$pid" || status=$?
+# the password was first: stop the scans still running (camera off), also one that hypridle
+# started after a resume or when you came back
+kill -TERM "$watch" 2>/dev/null
+pkill -TERM -u "$(id -u)" -f 'hyprlock-face-watch\.sh --(resume|return)' 2>/dev/null
+wait "$watch" 2>/dev/null
 
 show_notice() {
   local overlay="$HOME/.config/quickshell/face-notice"
@@ -23,17 +38,8 @@ show_notice() {
   return 1
 }
 
-face_approved() {
-  journalctl -q -t pam_howdy _PID="$pid" --since="$start" -o cat 2>/dev/null |
-    grep -q 'Login approved'
-}
-
-# journald may not have flushed pam_howdy's line yet when hyprlock exits: retry briefly
-if command -v journalctl >/dev/null 2>&1; then
-  for _ in 1 2 3 4 5; do
-    if face_approved; then show_notice || true; break; fi
-    sleep 0.2
-  done
+if (( status == 0 )) && [[ -e $mark ]] && (( $(stat -c %Y "$mark") >= start )); then
+  show_notice || true
 fi
 
 exit "$status"
