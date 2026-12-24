@@ -6,6 +6,19 @@
 /* IMPORTANT, be mindful with , or ". else waybar will not start */
 
 {
+// >>> fedora-assistant
+"custom/fedora": {
+	"exec": "/home/sagar/Projects/fedora-assistant/hyprland/waybar-fedora.sh",
+	"return-type": "json",
+	"interval": "once",
+	"signal": 13,
+	"format": "{}",
+	"tooltip": true,
+	"on-click": "$HOME/.local/bin/fedora-ctl mode cycle",
+	"on-click-right": "$HOME/.local/bin/fedora-ctl listen"
+},
+// <<< fedora-assistant
+
 "custom/nowplaying": {
 	"exec": "$HOME/.config/hypr/UserScripts/NowPlaying.py",
 	"return-type": "json",

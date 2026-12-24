@@ -154,3 +154,7 @@ bind("", "Print", exec_cmd("$HOME/.config/hypr/UserScripts/ScreenshotMenu.sh"), 
 
 unbind("SUPER", "L")
 bind("SUPER", "L", exec_cmd("$HOME/.config/hypr/scripts/LockScreen.sh"), { description = "lock screen" })
+
+-- >>> fedora-assistant (voice assistant; remove with ~/Projects/fedora-assistant/uninstall.sh)
+bind("SUPER ALT", "space", exec_cmd("$HOME/.local/bin/fedora-ctl listen"), { description = "Fedora: push to talk" })
+-- <<< fedora-assistant
