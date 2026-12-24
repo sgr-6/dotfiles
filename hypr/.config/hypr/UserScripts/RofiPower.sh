@@ -28,6 +28,6 @@ case "$choice" in
   *lock) "$scripts/LockScreen.sh" ;;
   *suspend) systemctl suspend ;;
   *"log out") confirm "log out" && "$scripts/Logout.sh" ;;
-  *reboot) confirm "reboot" && systemctl reboot ;;
-  *"shut down") confirm "shut down" && systemctl poweroff ;;
+  *reboot) confirm "reboot" && { awww kill >/dev/null 2>&1; systemctl reboot; } ;;
+  *"shut down") confirm "shut down" && { awww kill >/dev/null 2>&1; systemctl poweroff; } ;;
 esac

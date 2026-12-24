@@ -88,6 +88,9 @@ ensure_hyprland_env
 
 # Close wlogout if it is still visible.
 stop_proc "wlogout"
+# Stop the wallpaper daemon cleanly first: awww-daemon panics (and leaves a
+# core dump) when the compositor disappears underneath it.
+awww kill >/dev/null 2>&1 || true
 HYPRCTL_BIN="$(command -v hyprctl || true)"
 HYPRSHUTDOWN_BIN="$(command -v hyprshutdown || true)"
 UWSM_BIN="$(command -v uwsm || true)"
