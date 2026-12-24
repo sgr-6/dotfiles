@@ -8,10 +8,10 @@
 "temperature": {
 	"interval": 10,
 	"tooltip": true,
-	"hwmon-path": [
-		"/sys/class/hwmon/hwmon1/temp1_input",
-		"/sys/class/thermal/thermal_zone0/temp"
-	],
+	// CPU package temperature (coretemp "Package id 0"); hwmon numbers change between boots,
+	// and hwmon1 was the coarse ACPI zone, not the CPU
+	"hwmon-path-abs": "/sys/devices/platform/coretemp.0/hwmon",
+	"input-filename": "temp1_input",
 	//"thermal-zone": 0,
 	"critical-threshold": 82,
 	"format-critical": "{temperatureC}°C {icon}",
@@ -19,7 +19,9 @@
 	"format-icons": [
 		"󰈸"
 	],
-	"on-click-right": "$HOME/.config/hypr/scripts/WaybarScripts.sh --nvtop"
+	// click: temperatures, fans and fan mode; right click: btop (nvtop would wake the NVIDIA GPU)
+	"on-click": "$HOME/.config/hypr/UserScripts/FanStatus.sh --menu",
+	"on-click-right": "$HOME/.config/hypr/scripts/WaybarScripts.sh --btop"
 },
 
 "backlight": {
@@ -79,6 +81,7 @@
 	"format-time": "{H}h {M}min",
 	"tooltip": true,
 	"tooltip-format": "{timeTo} {power}w",
+	"on-click": "$HOME/.config/hypr/UserScripts/BatteryInfo.sh",
 	"on-click-middle": "$HOME/.config/hypr/scripts/ChangeBlur.sh",
 	"on-click-right": "$HOME/.config/hypr/UserScripts/RofiPower.sh",
 },
@@ -171,6 +174,7 @@
 	"format": "{percentage_used}% 󰋊",
 	//"tooltip": true,
 	"tooltip-format": "{used} used out of {total} on {path} ({percentage_used}%)",
+	"on-click": "baobab /",   // Disk Usage Analyzer
 },
 
 "hyprland/language": {
