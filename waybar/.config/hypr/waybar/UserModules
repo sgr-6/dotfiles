@@ -8,7 +8,8 @@
 {
 // >>> fedora-assistant
 "custom/fedora": {
-	"exec": "/home/sagar/Projects/fedora-assistant/hyprland/waybar-fedora.sh",
+	"exec-if": "[ -x ~/Projects/fedora-assistant/hyprland/waybar-fedora.sh ]",   // no module where the assistant is missing
+	"exec": "~/Projects/fedora-assistant/hyprland/waybar-fedora.sh",
 	"return-type": "json",
 	"interval": "once",
 	"signal": 13,
