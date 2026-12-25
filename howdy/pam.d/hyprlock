@@ -3,15 +3,17 @@
 # runs beside it outside PAM (hypr/scripts/hyprlock-face-watch.sh), which unlocks hyprlock with
 # SIGUSR1 on a match. pam_howdy is not used here: with [core] workaround = input (which GDM
 # needs) it would wait for an Enter that hyprlock, running as you, cannot press.
+# No face scan ever runs INSIDE this stack: hyprlock shows "checking" while it runs and throws
+# away every key typed meanwhile, so a scan here (5-12 s in the dark) ate the password.
 #
 # 1. a typed password goes straight to the password check (pam_unix reuses it: one prompt).
-#    conv_err=die: when the face watcher unlocks hyprlock (SIGUSR1), hyprlock cancels this prompt;
-#    the stack must end there, not go on to a second face scan after the screen is unlocked.
-auth        [success=3 conv_err=die default=ignore]  pam_exec.so quiet expose_authtok /usr/local/libexec/pam-password-typed
-# 2. Enter on an EMPTY field = "scan my face now". No match fails at once (no 2 s delay).
-#    pam_permit is reached only after a match: it keeps pam_setcred working too.
-auth        [success=ok default=1]      pam_exec.so quiet /usr/local/libexec/howdy-face-check
-auth        sufficient                  pam_permit.so
+#    conv_err=die: when a face scan unlocks hyprlock (SIGUSR1), hyprlock cancels this prompt;
+#    the stack must end there, not start another scan after the screen is unlocked.
+auth        [success=2 conv_err=die default=ignore]  pam_exec.so quiet expose_authtok /usr/local/libexec/pam-password-typed
+# 2. Enter on an EMPTY field = "scan my face again": --background starts one scan beside the
+#    field (none if one is running) and returns at once; a match unlocks hyprlock with SIGUSR1.
+#    The Enter itself fails at once (no 2 s delay), so the field is free for the password.
+auth        optional                    pam_exec.so quiet /usr/local/libexec/howdy-face-check --background
 auth        requisite                   pam_deny.so
 # 3. the password
 auth        include     login

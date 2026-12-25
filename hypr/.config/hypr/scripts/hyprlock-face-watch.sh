@@ -69,7 +69,8 @@ for ((i = 1; i <= tries; i++)); do
     0)
       alive || exit 0
       kill -USR1 "$pid"
-      # a scan hyprlock started itself (Enter on an empty field) is not needed any more
+      # a scan inside hyprlock's PAM (stacks before 2026-12-25) is not needed any more; the
+      # --background scan of an Enter on the empty field stops by itself once hyprlock exits
       pkill -TERM -P "$pid" -f 'libexec/howdy-face-check' 2>/dev/null
       log "face matched, unlocked"
       exit 0 ;;

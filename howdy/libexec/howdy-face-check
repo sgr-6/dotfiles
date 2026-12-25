@@ -1,22 +1,35 @@
 #!/usr/bin/python3 -I
-"""howdy-face-check [USER] - one Howdy face scan, as the calling user; exit 0 when the face matches.
+"""howdy-face-check [--background] [USER] - one Howdy face scan, as the calling user; exit 0 when
+the face matches.
 
-For the hyprlock lock screen, which runs as you, not as root: /etc/pam.d/hyprlock runs it through
-pam_exec when you press Enter on an empty field, and hyprlock-face-watch.sh runs it beside the
-password field. It runs Howdy's own comparison (/usr/share/howdy/compare.py), so certainty, timeout
-and dark threshold come from /etc/howdy/config.ini, and it honours [core] disabled and
+For the hyprlock lock screen, which runs as you, not as root:
+- hyprlock-face-watch.sh runs it beside the password field (at lock, after resume, when you come
+  back to the lock screen).
+- /etc/pam.d/hyprlock runs it with --background when you press Enter on an EMPTY field ("scan my
+  face again"). It answers at once, so PAM fails that Enter at once, and a detached child does
+  the scan: on a match it unlocks hyprlock with SIGUSR1 (hyprlock's own unlock signal), and it
+  stops the scan as soon as hyprlock exits (the password was first). Never a scan inside PAM:
+  hyprlock shows "checking" while PAM runs and throws away every key typed meanwhile, so a scan
+  there (5-12 s in the dark) ate the password typed after the Enter. --background starts nothing
+  when a scan is already running (that one covers it) or when its caller is not hyprlock.
+
+It runs Howdy's own comparison (/usr/share/howdy/compare.py), so certainty, timeout and dark
+threshold come from /etc/howdy/config.ini, and it honours [core] disabled and
 abort_if_lid_closed the way pam_howdy does. One scan at a time: a second caller waits for the
-camera. SIGTERM stops the scan and frees the camera at once. A match touches
-/run/user/UID/howdy-face-last-ok, so the lock wrapper can say "Face unlock successful".
+camera (up to 12 s; --background does not wait). SIGTERM stops the scan and frees the camera at
+once. A match touches /run/user/UID/howdy-face-last-ok, so the lock wrapper can say "Face unlock
+successful".
 
 Exit codes: Howdy's (0 match, 10 no face model, 11 timeout / no match, 12 aborted, 13 too dark,
-14 camera not available), plus 20 lid closed, 21 camera busy, 22 Howdy disabled.
+14 camera not available), plus 20 lid closed, 21 camera busy, 22 Howdy disabled. --background
+exits 0 at once; the result of its scan goes to the journal.
 """
 import configparser
 import fcntl
 import glob
 import os
 import pwd
+import select
 import signal
 import sys
 import syslog
@@ -25,8 +38,9 @@ import time
 CONFIG = "/etc/howdy/config.ini"
 PYTHON = "/usr/bin/python3"
 COMPARE = "/usr/share/howdy/compare.py"
-LID_CLOSED, BUSY, DISABLED = 20, 21, 22
-WHY = {0: "face matched", 10: "no face model", 11: "timeout, no match", 12: "aborted",
+RUN = f"/run/user/{os.getuid()}"
+ABORTED, LID_CLOSED, BUSY, DISABLED = 12, 20, 21, 22
+WHY = {0: "face matched", 10: "no face model", 11: "timeout, no match", ABORTED: "aborted",
        13: "image too dark", 14: "camera not available", LID_CLOSED: "lid closed",
        BUSY: "camera busy", DISABLED: "Howdy disabled"}
 child = 0         # pid of the running compare.py
@@ -34,28 +48,43 @@ spawning = False  # posix_spawn() in progress: a stop request waits until child 
 pending = 0
 
 
+def end_scan():
+    """Stop compare.py (camera off): SIGTERM, SIGKILL after 2 s. Only plain os calls here (the
+    signal handler uses it too): nothing that takes a lock the interrupted code might hold."""
+    if not child:
+        return
+    try:
+        os.kill(child, signal.SIGTERM)
+        for _ in range(40):   # up to 2 s
+            if os.waitpid(child, os.WNOHANG)[0]:
+                return
+            time.sleep(0.05)
+        os.kill(child, signal.SIGKILL)
+        os.waitpid(child, 0)
+    except (ProcessLookupError, ChildProcessError):
+        pass
+
+
 def stop(signum, _frame):
-    """SIGTERM/SIGINT/SIGHUP: end the scan (camera off), then exit. Only plain os calls here:
-    nothing that takes a lock the interrupted main code might be holding."""
+    """SIGTERM/SIGINT/SIGHUP: end the scan (camera off), then exit."""
     global pending
     if spawning and not child:
         pending = signum
         return
-    if child:
-        try:
-            os.kill(child, signal.SIGTERM)
-            for _ in range(40):   # up to 2 s
-                if os.waitpid(child, os.WNOHANG)[0]:
-                    break
-                time.sleep(0.05)
-            else:
-                os.kill(child, signal.SIGKILL)
-        except (ProcessLookupError, ChildProcessError):
-            pass
+    end_scan()
     os._exit(128 + signum)
 
 
-def main(user):
+def note(user, rc, how=""):
+    """one journal line; rc None: just the text"""
+    text = how if rc is None else WHY.get(rc, f"exit code {rc}") + how
+    syslog.openlog("howdy-face-check", 0, syslog.LOG_AUTHPRIV)
+    syslog.syslog(syslog.LOG_INFO if rc in (0, None) else syslog.LOG_NOTICE, f"{user}: {text}")
+
+
+def main(user, wait=12.0, until=None):
+    """One scan. wait: seconds to wait for a camera another scan holds. until: a pidfd; the scan
+    stops (camera off) as soon as that process ends, and the result is ABORTED."""
     global child, spawning
     cfg = configparser.ConfigParser(interpolation=None, strict=False)
     cfg.read(CONFIG)
@@ -70,17 +99,15 @@ def main(user):
             except OSError:
                 pass
 
-    run = f"/run/user/{os.getuid()}"
-    if not os.access(run, os.W_OK):
-        run = "/tmp"
+    run = RUN if os.access(RUN, os.W_OK) else "/tmp"
     lock = open(os.path.join(run, "howdy-face.lock"), "a")
-    deadline = time.monotonic() + 12
+    deadline = time.monotonic() + wait
     while True:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             break
         except BlockingIOError:
-            if time.monotonic() > deadline:
+            if time.monotonic() >= deadline:
                 return BUSY
             time.sleep(0.1)
 
@@ -94,21 +121,87 @@ def main(user):
     spawning = False
     if pending:
         stop(pending, None)
+    if until is not None:   # wait for the scan or for that process to end, whichever is first
+        done = os.pidfd_open(child)
+        poll = select.poll()
+        poll.register(done, select.POLLIN)
+        poll.register(until, select.POLLIN)
+        while True:
+            ready = [fd for fd, _ in poll.poll()]
+            if done in ready:
+                break
+            if until in ready:
+                end_scan()
+                child = 0
+                return ABORTED
     rc = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
     child = 0
     if rc < 0:   # compare.py was killed by a signal
-        rc = 12
+        rc = ABORTED
     if rc == 0:
         with open(os.path.join(run, "howdy-face-last-ok"), "w"):
             pass
     return rc
 
 
+def catches_usr1(pid):
+    """hyprlock has its SIGUSR1 handler (without one, SIGUSR1 would kill it, not unlock it)"""
+    try:
+        with open(f"/proc/{pid}/status") as f:
+            for line in f:
+                if line.startswith("SigCgt:"):
+                    return bool((int(line.split()[1], 16) >> (signal.SIGUSR1 - 1)) & 1)
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def background(user):
+    """--background: answer PAM at once; a detached child scans and unlocks the calling hyprlock
+    (pam_exec's parent) on a match. The pidfd keeps it that very process, even if it has exited
+    and its pid were used again: then sending fails instead of reaching another process."""
+    caller = os.getppid()
+    try:
+        target = os.pidfd_open(caller)
+        with open(f"/proc/{caller}/comm") as f:
+            name = f.read().strip()
+    except OSError:
+        return 0
+    if name != "hyprlock":
+        note(user, None, f"--background is for hyprlock (the caller is {name}): no scan")
+        return 0
+    if os.fork():
+        return 0   # PAM has its answer now: this Enter fails at once and the field is free again
+    os.setsid()
+    how = " (scan after Enter on the empty field)"
+    rc = main(user, wait=0, until=target)
+    if rc == BUSY:
+        how += ": a scan is already running"
+    elif rc == ABORTED:
+        how += ": hyprlock closed first (password), camera off"
+    elif rc == 0:
+        if not catches_usr1(caller):
+            how += ", but hyprlock does not catch SIGUSR1 yet: not unlocked"
+        else:
+            try:
+                signal.pidfd_send_signal(target, signal.SIGUSR1)
+                how += ", unlocked"
+            except ProcessLookupError:
+                how += ", but hyprlock had already closed"
+    note(user, rc, how)
+    os._exit(0)
+
+
 if __name__ == "__main__":
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(s, stop)
-    who = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get("PAM_USER") or pwd.getpwuid(os.getuid()).pw_name)
+    args = sys.argv[1:]
+    bg = args[:1] == ["--background"]
+    if bg:
+        args = args[1:]
+    who = args[0] if args else (os.environ.get("PAM_USER") or pwd.getpwuid(os.getuid()).pw_name)
+    if bg:
+        sys.exit(background(who))
     rc = main(who)
-    syslog.openlog("howdy-face-check", 0, syslog.LOG_AUTHPRIV)
-    syslog.syslog(syslog.LOG_INFO if rc == 0 else syslog.LOG_NOTICE, f"{who}: {WHY.get(rc, f'exit code {rc}')}")
+    note(who, rc)
     sys.exit(rc)

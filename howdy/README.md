@@ -11,9 +11,9 @@ package: use the install scripts.
 | File | Installed to | What it does |
 | --- | --- | --- |
 | `gdm/howdy-block.pam` | inserted into `/etc/pam.d/gdm-password` | Face block for the GDM login screen and GNOME lock screen (see below). |
-| `pam.d/hyprlock` | `/etc/pam.d/hyprlock` | Password at once; Enter on an **empty** field runs a face scan in PAM. |
+| `pam.d/hyprlock` | `/etc/pam.d/hyprlock` | Password at once; Enter on an **empty** field starts a face scan *beside* the field and fails at once. No scan ever runs inside PAM. |
 | `libexec/pam-password-typed` | `/usr/local/libexec/` | Tells PAM whether a password was typed or the field was sent empty. Counts bytes only; never stores or prints the password. |
-| `libexec/howdy-face-check` | `/usr/local/libexec/` | One Howdy face scan as you (hyprlock runs as you, not root). Stops the scan and frees the camera at once on SIGTERM. |
+| `libexec/howdy-face-check` | `/usr/local/libexec/` | One Howdy face scan as you (hyprlock runs as you, not root). Stops the scan and frees the camera at once on SIGTERM. `--background` (for PAM) answers at once and scans in a detached child that unlocks hyprlock with `SIGUSR1`. |
 | `install-gdm.sh` | | Inserts / updates / removes the GDM block and sets Howdy's `workaround = input`. |
 | `install-pam.sh` | | Installs the hyprlock stack and both helpers. |
 | `tests/test_pam_stack.py` | | Runs a stack without root via `pam_start_confdir()` and a copy of `/etc/pam.d`: Howdy's exact return codes, a scripted fake face scan, and `pam_setcred` the way GDM calls it. |
@@ -71,8 +71,17 @@ hyprlock runs PAM as you, and `/dev/uinput` is root-only, so `pam_howdy` with
 `workaround = input` could not press Enter after a match. So `pam_howdy` is not in this stack:
 
 - `/etc/pam.d/hyprlock` asks for the password at once. A typed password goes to `pam_unix`
-  (one prompt); Enter on an **empty** field runs `howdy-face-check` ("scan my face now") and a
-  no-match fails at once, without the 2 s delay.
+  (one prompt).
+- **No face scan ever runs inside PAM.** While PAM runs, hyprlock shows "checking" and throws
+  away every key typed meanwhile. The first version scanned inside PAM on an empty Enter; in the
+  dark that kept hyprlock "checking" for 12 s (its scan waited for the camera behind the
+  watcher's, then took 6 s to say "too dark"), and the password typed meanwhile never reached
+  the field.
+- Enter on an **empty** field ("scan my face again") runs `howdy-face-check --background`, which
+  answers at once, so that Enter fails at once (no 2 s delay) and the field is free again. Its
+  detached child scans, unlocks hyprlock with `SIGUSR1` on a match (only once hyprlock catches
+  it; through a pidfd, so never another process), and stops the scan as soon as hyprlock exits.
+  It starts nothing when a scan is already running, or when its caller is not hyprlock.
 - The face scan beside the password field is user-side, in the `hypr` stow package:
   `hyprlock-face-notify.sh` (the lock command of hypridle and `LockScreen.sh`) starts hyprlock and
   `hyprlock-face-watch.sh`, which runs `howdy-face-check` and unlocks hyprlock with `SIGUSR1` on a
@@ -100,7 +109,8 @@ missing or fails, the password check still runs, so the password always works.
 ## Testing
 
 ```bash
-tests/test_pam_stack.py hyprlock               # logic, fake face results, real PAM modules
+tests/test_pam_stack.py hyprlock               # logic, fake face results, real PAM modules, and
+                                               # --background under a fake hyprlock (no camera)
 tests/test_pam_stack.py gdm RENDERED-FILE      # install-gdm.sh renders and tests it itself
 tests/test_pam_stack.py gdm RENDERED-FILE --live   # plus the real pam_howdy (camera on briefly)
 tests/test_pam_stack.py hyprlock --live        # plus the real howdy-face-check

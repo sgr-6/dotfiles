@@ -17,7 +17,9 @@ replaced by pam_permit in the sandbox, so your real keyring never sees a test pa
                                            after a prompt line that plays the parallel password
                                            field of workaround = input.
   tests/test_pam_stack.py hyprlock [FILE]  default pam.d/hyprlock; the fake stands in for
-                                           howdy-face-check.
+                                           howdy-face-check. Then the repo's howdy-face-check
+                                           --background runs under a fake hyprlock (a process
+                                           named hyprlock), with a fake compare.py: no camera.
   Every successful login also runs pam_setcred twice, as GDM does: ESTABLISH (login screen,
   which refuses the login if it fails) and REINITIALIZE (lock screen).
   --live   also run the REAL face scan (camera on for a few seconds):
@@ -25,7 +27,7 @@ replaced by pam_permit in the sandbox, so your real keyring never sees a test pa
            the scan as soon as Enter is pressed. hyprlock: howdy-face-check must stop the scan
            (camera off) within a second of SIGTERM.
 """
-import configparser, ctypes, os, re, shutil, subprocess, sys, tempfile, time
+import configparser, ctypes, fcntl, os, re, shutil, subprocess, sys, tempfile, time
 from ctypes import byref, c_char_p, c_int, c_void_p, POINTER
 from pam import __internals as I
 
@@ -212,25 +214,106 @@ if mode == "gdm":
     r = run(service("auth_err"), KNOWN, answers=[TESTPW], setcred=True)
     check("Howdy error -> the typed password still logs in, setcred", r.rc == 0 and r.setcred == OK2, brief(r))
 else:
+    # No face scan ever runs inside this stack: hyprlock drops every key typed while PAM runs
+    # ("checking"). An empty Enter only STARTS a scan beside the field and fails at once.
     F, M = service(), service(check=MISSING)
     r = run(F, KNOWN, [], [TESTPW], setcred=True)
-    check("password typed -> unlocked, no face scan in PAM, 1 prompt", r.rc == 0 and r.scans == 0 and len(r.prompts) == 1, brief(r))
+    check("password typed -> unlocked, no face scan started, 1 prompt", r.rc == 0 and r.scans == 0 and len(r.prompts) == 1, brief(r))
     check("  ...pam_setcred works too", r.setcred == OK2, brief(r))
     r = run(F, REAL, [], ["not-my-password"])
     check("wrong password -> rejected by the real pam_unix (fail delay)", r.rc != 0 and r.scans == 0 and r.secs >= 1.4, brief(r))
-    r = run(F, REAL, [0], [""], setcred=True)
-    check("Enter on an empty field, face matches -> unlocked", r.rc == 0 and r.scans == 1, brief(r))
-    check("  ...pam_setcred works too", r.setcred == OK2, brief(r))
+    r = run(F, REAL, [0], [""])
+    check("Enter on an empty field -> 1 scan started, fails at once (< 1 s)", r.rc != 0 and r.scans == 1 and r.secs < 1.0, brief(r))
+    check("  ...PAM never unlocks without the password (a face match: SIGUSR1)", r.rc != 0, brief(r))
     r = run(F, REAL, [1], [""])
-    check("Enter on an empty field, no match -> fails at once (< 1 s)", r.rc != 0 and r.scans == 1 and r.secs < 1.0, brief(r))
+    check("  ...the same when starting the scan fails", r.rc != 0 and r.scans == 1 and r.secs < 1.0, brief(r))
     r = run(F, REAL, [0], [" "])
     check("a single space counts as a password (no scan)", r.rc != 0 and r.scans == 0, brief(r))
     r = run(F, REAL, [0], [None])
-    check("face watcher unlocked it (prompt cancelled) -> ends, no 2nd scan", r.rc != 0 and r.scans == 0 and r.secs < 0.5, brief(r))
+    check("a face scan unlocked it (prompt cancelled) -> ends, no new scan", r.rc != 0 and r.scans == 0 and r.secs < 0.5, brief(r))
     r = run(M, KNOWN, [], [TESTPW])
     check("face helper missing -> the password still works", r.rc == 0, brief(r))
     r = run(M, REAL, [], [""])
     check("face helper missing, empty Enter -> fails at once", r.rc != 0 and r.secs < 1.0, brief(r))
+    r = run(service(check=face_helper), REAL, [], [""])
+    check("repo's helper: empty Enter fails at once; caller not hyprlock: no scan", r.rc != 0 and r.secs < 1.0 and not scanning(), brief(r))
+
+    # howdy-face-check --background itself: a private copy with a fake compare.py, config and
+    # run folder, started by a fake hyprlock the way pam_exec starts it (as its child)
+    B = os.path.join(T, "bg")
+    os.makedirs(os.path.join(B, "run"))
+    at = lambda name: os.path.join(B, name)
+    open(at("howdy.ini"), "w").write("[core]\ndisabled = false\nabort_if_lid_closed = false\n")
+    open(at("compare.py"), "w").write(f"""import os, sys, time
+open({at("compare.pid")!r}, "w").write(str(os.getpid()))
+secs, rc = open({at("plan")!r}).read().split()
+time.sleep(float(secs))
+sys.exit(int(rc))
+""")
+    text = open(face_helper).read()
+    for old, new in (('CONFIG = "/etc/howdy/config.ini"', f"CONFIG = {at('howdy.ini')!r}"),
+                     ('COMPARE = "/usr/share/howdy/compare.py"', f"COMPARE = {at('compare.py')!r}"),
+                     ('RUN = f"/run/user/{os.getuid()}"', f"RUN = {at('run')!r}"),
+                     ('syslog.openlog("howdy-face-check"', 'syslog.openlog("howdy-face-check-test"')):
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    bg = at("howdy-face-check")
+    open(bg, "w").write(text)
+    os.chmod(bg, 0o755)
+    open(at("fake-hyprlock.py"), "w").write(f"""import ctypes, os, signal, subprocess, sys, time
+ctypes.CDLL(None).prctl(15, b"hyprlock", 0, 0, 0)   # PR_SET_NAME: /proc/PID/comm reads hyprlock
+if sys.argv[2] == "handler":   # like hyprlock: SIGUSR1 = unlock
+    def unlocked(*_):
+        open({at("unlocked")!r}, "w").close()
+        os._exit(0)
+    signal.signal(signal.SIGUSR1, unlocked)
+t = time.monotonic()
+subprocess.run([{bg!r}, "--background"], env={{"PAM_USER": {USER!r}}}, stdin=subprocess.DEVNULL)
+open({at("returned")!r}, "w").write(f"{{time.monotonic() - t:.3f}}")
+time.sleep(float(sys.argv[1]))   # then the password unlocks it: hyprlock exits
+""")
+
+    def compare_running():
+        try:
+            return at("compare.py") in open(f"/proc/{int(open(at('compare.pid')).read())}/cmdline").read()
+        except (OSError, ValueError):
+            return False
+
+    def bg_case(plan, hold, handler=True, busy=False, direct=False):
+        for name in ("compare.pid", "unlocked", "returned", "run/howdy-face-last-ok"):
+            if os.path.exists(at(name)):
+                os.unlink(at(name))
+        open(at("plan"), "w").write(plan)
+        lock = open(at("run/howdy-face.lock"), "a")
+        if busy:   # another scan has the camera
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        t = time.monotonic()
+        if direct:   # called by something that is not hyprlock
+            p = subprocess.run([bg, "--background"], env={"PAM_USER": USER}, stdin=subprocess.DEVNULL, timeout=10)
+            open(at("returned"), "w").write(f"{time.monotonic() - t:.3f}")
+        else:
+            p = subprocess.run([sys.executable, "-I", at("fake-hyprlock.py"), str(hold), "handler" if handler else "none"], timeout=20)
+        secs = time.monotonic() - t
+        time.sleep(0.4)   # the detached scan notices hyprlock is gone
+        lock.close()
+        return R(rc=p.returncode, secs=round(secs, 2), back=float(open(at("returned")).read()) if os.path.exists(at("returned")) else None,
+                 unlocked=os.path.exists(at("unlocked")), started=os.path.exists(at("compare.pid")),
+                 running=compare_running(), mark=os.path.exists(at("run/howdy-face-last-ok")))
+
+    bb = lambda r: f"answered PAM in {r.back}s, hyprlock ran {r.secs}s, rc={r.rc}, scan started={r.started}, still on={r.running}"
+    r = bg_case("0.5 0", 3)
+    check("--background answers PAM at once (< 0.5 s), the scan runs on", r.back is not None and r.back < 0.5 and r.started, bb(r))
+    check("  ...face matches -> hyprlock gets SIGUSR1 (unlocked), mark touched", r.unlocked and r.secs < 2.0 and r.mark and not r.running, bb(r))
+    r = bg_case("0.3 13", 1.2)
+    check("  ...too dark -> nothing happens, the password field stays", r.started and not r.unlocked and r.rc == 0, bb(r))
+    r = bg_case("10 0", 0.8)
+    check("  ...password first (hyprlock exits) -> the scan stops, camera off", r.started and not r.unlocked and not r.running, bb(r))
+    r = bg_case("0.3 0", 0.8, busy=True)
+    check("  ...a scan is already running -> no second scan", r.back is not None and r.back < 0.5 and not r.started, bb(r))
+    r = bg_case("0.3 0", 1.2, handler=False)
+    check("  ...hyprlock not catching SIGUSR1 yet -> not signalled (not killed)", r.started and r.rc == 0 and not r.unlocked, bb(r))
+    r = bg_case("0.3 0", 0, direct=True)
+    check("  ...caller is not hyprlock -> no scan, answers at once", r.back is not None and r.back < 0.5 and not r.started, bb(r))
 
 if LIVE and mode == "gdm":
     cfg = configparser.ConfigParser(interpolation=None, strict=False)
@@ -264,8 +347,6 @@ if LIVE and mode == "hyprlock":
     time.sleep(0.3)
     check("SIGTERM stops the scan within 1 s", was and dt < 1.0 and p.returncode == 143, f"scan was running: {was}, stopped in {dt:.2f}s, rc={p.returncode}")
     check("  ...and the camera is released", not scanning())
-    r = run(service(check=face_helper), REAL, [], [""])
-    print(f"INFO full scan through PAM (Enter on empty): {'unlocked by face' if r.rc == 0 else 'no face match'} after {r.secs}s")
 
 shutil.rmtree(T, ignore_errors=True)
 print(f"== {ok} passed, {bad} failed")
