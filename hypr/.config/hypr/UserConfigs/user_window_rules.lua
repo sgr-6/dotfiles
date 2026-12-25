@@ -149,3 +149,13 @@ apply_window_rule({
   center = true,
   size = "(monitor_w*0.55) (monitor_h*0.6)",
 })
+
+-- The screensaver (UserScripts/Screensaver.sh) is a fullscreen window, and KooL's idle
+-- rules (lua/window_rules.lua) keep the screen awake while anything is fullscreen, for
+-- videos. The screensaver must not count, or the lock and screen-off timers would never
+-- run while it shows. (Why it used to close at once: see Screensaver.sh.)
+apply_window_rule({
+  name = "user-screensaver-no-idle-inhibit",
+  match = { class = "^(hyprset\\.screensaver)$" },
+  idle_inhibit = "none",
+})

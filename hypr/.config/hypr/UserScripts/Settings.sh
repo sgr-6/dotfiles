@@ -249,6 +249,13 @@ page_display() {
   done
 }
 
+# screensaver style and the exit screen: UserConfigs/user_screensaver.conf (Screensaver.sh)
+SS_CONF="$H/UserConfigs/user_screensaver.conf"
+ss_get() { sed -n "s/^$1=\([a-z]*\).*/\1/p" "$SS_CONF" 2>/dev/null | head -1; }
+ss_put() { sed --follow-symlinks -i "s/^$1=.*/$1=$2/" "$SS_CONF"; }
+ss_label() { case "$(ss_get style)" in btop) echo btop ;; log) echo "live system log" ;; tree) echo "process tree" ;;
+  session) echo "hacking session" ;; cipher) echo "encryption" ;; rotate) echo "rotating views" ;; *) echo "live dashboard" ;; esac; }
+
 # ---- power & idle ------------------------------------------------------------
 restart_idle() { systemctl --user restart hypridle.service 2>/dev/null || "$SCRIPTS/HypridleStartup.sh" >/dev/null 2>&1 & }
 page_power() {
@@ -262,6 +269,9 @@ page_power() {
     row awake 󰈈 "stay awake" "$(stay_awake && echo on || echo off)"
     row mode 󰾅 "power mode" "$(busctl get-property "${PP[@]}" ActiveProfile | cut -d'"' -f2)"
     row ss 󰔎 "screensaver" "$(mins "$ss")$paused"
+    row style 󰍹 "screensaver style" "$(ss_label) ›"
+    row dim 󰃞 "dim when idle" "$(case "$(ss_get dim)" in off) echo off ;; light) echo "a little (70%)" ;; low) echo "a lot (30%)" ;; *) echo "half (50%)" ;; esac)"
+    row exitscr 󰐥 "before lock / power" "$([ "$(ss_get exit_screen)" = off ] && echo instant || echo "dashboard · shutdown log")"
     row lock 󰌾 "lock screen" "$(mins "$lock")$paused"
     row off 󰶐 "screen off" "$(mins "$off")$paused"
     row susp 󰤄 "automatic suspend" "$(mins "$susp")$paused"
@@ -277,6 +287,14 @@ page_power() {
           if [ "$v" = preview ]; then "$US/Screensaver.sh" preview; exit 0; fi
           EDIT idle-set screensaver "$v" && restart_idle
           [ "$v" -gt 0 ] && [ "$lock" -gt 0 ] && [ "$v" -ge "$lock" ] && note "screensaver" "it comes after the lock ($(mins "$lock")), so you will not see it" ;;
+      style) v=$(pick "screensaver style" "$(ss_get style)" "dashboard|live dashboard" "session|hacking session (real commands typed live)" "cipher|encryption (live chacha20 · sha256)" "btop|btop" "log|live system log" \
+                 "tree|process tree" "rotate|rotating views (20 s each)" "preview|preview now") || continue
+             if [ "$v" = preview ]; then "$US/Screensaver.sh" preview; exit 0; fi
+             ss_put style "$v" ;;
+      dim) v=$(pick "dim when idle (screensaver, lock screen, before screen off)" "$(ss_get dim)" "light|a little (70%)" "half|half (50%)" \
+               "low|a lot (30%)" "off|off (only the fade to black at screen off)") || continue
+           if grep -q "^dim=" "$SS_CONF"; then ss_put dim "$v"; else echo "dim=$v" >> "$SS_CONF"; fi ;;
+      exitscr) ss_put exit_screen "$([ "$(ss_get exit_screen)" = off ] && echo on || echo off)" ;;
       lock) v=$(pick "lock screen after" "$lock" 60\|1\ min 120\|2\ min 300\|5\ min 600\|10\ min 900\|15\ min 1800\|30\ min 0\|never) && EDIT idle-set lock "$v" && restart_idle ;;
       off)  v=$(pick "screen off after" "$off" 60\|1\ min 120\|2\ min 300\|5\ min 600\|10\ min 720\|12\ min 900\|15\ min 1800\|30\ min 0\|never) && EDIT idle-set screen-off "$v" && restart_idle ;;
       susp) v=$(pick "suspend after" "$susp" 0\|never 900\|15\ min 1200\|20\ min 1800\|30\ min 2700\|45\ min 3600\|1\ hour) && EDIT idle-set suspend "$v" && restart_idle ;;
