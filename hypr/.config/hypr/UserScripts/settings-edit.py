@@ -141,7 +141,9 @@ BEGIN = "# >>> settings menu: UserScripts/Settings.sh rewrites this part (power 
 END = "# <<< settings menu"
 NAMES = ("screensaver", "lock", "screen-off", "suspend")
 SS = "$HOME/.config/hypr/UserScripts/Screensaver.sh"
-DPMS_ON = "hyprctl dispatch hl.dsp.dpms '{ action = \"on\" }'; $HOME/.config/hypr/scripts/WallpaperDaemon.sh"
+BL = "$HOME/.config/hypr/UserScripts/backlight.py"   # smooth fades (dim setting: user_screensaver.conf)
+DPMS_ON = ("hyprctl dispatch hl.dsp.dpms '{ action = \"on\" }'; " + BL + " restore 0.6 & "
+           "$HOME/.config/hypr/scripts/WallpaperDaemon.sh")
 
 
 def idle_get():
@@ -162,14 +164,20 @@ def listener(name, timeout, *body):
 def idle_render(t):
     out = [BEGIN, "# seconds; a timer that is not here is off (\"never\"). Stay awake (bar eye) pauses all of them."]
     if t["screensaver"]:
-        out.append(listener("screensaver", t["screensaver"], f"on-timeout = {SS} start", f"on-resume = {SS} stop"))
+        # resume, not stop: opening the window counts as activity in Hyprland, and that
+        # first resume must not close it (Screensaver.sh has its own input watcher)
+        out.append(listener("screensaver", t["screensaver"], f"on-timeout = {SS} start", f"on-resume = {SS} resume"))
     elif t["lock"] > 60:
         # no screensaver: one quiet line a minute before the lock instead
         out.append(listener("lock-notice", t["lock"] - 60, "on-timeout = notify-send -u low -a idle 'idle' 'locking in 1 min'"))
     if t["lock"]:
-        out.append(listener("lock", t["lock"], "on-timeout = loginctl lock-session"))
-    if t["screen-off"]:
-        out.append(listener("screen-off", t["screen-off"], "on-timeout = hyprctl dispatch hl.dsp.dpms '{ action = \"off\" }'", f"on-resume = {DPMS_ON}"))
+        # --keep-dim: the screen stays dimmed on the lock screen; resume (or unlocking) brings it back
+        out.append(listener("lock", t["lock"], f"on-timeout = {SS} stop --keep-dim; loginctl lock-session",
+                            f"on-resume = {SS} resume"))
+    if t["screen-off"] > 45:   # the last 30 s before the screen goes off: a slow fade to 10%
+        out.append(listener("dim", t["screen-off"] - 30, f"on-timeout = {BL} idle", f"on-resume = {BL} restore"))
+    if t["screen-off"]:   # a quick fade to black, then off; `&&`: not if you came back during the fade
+        out.append(listener("screen-off", t["screen-off"], f"on-timeout = {BL} off && hyprctl dispatch hl.dsp.dpms '{{ action = \"off\" }}'", f"on-resume = {DPMS_ON}"))
     if t["suspend"]:
         out.append(listener("suspend", t["suspend"], "on-timeout = systemctl suspend"))
     out.append(END)

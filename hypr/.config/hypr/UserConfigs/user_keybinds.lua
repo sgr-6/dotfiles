@@ -153,7 +153,11 @@ unbind("SUPER CTRL SHIFT", "W")  -- was: wlogout dynamic wallpaper selector
 bind("", "Print", exec_cmd("$HOME/.config/hypr/UserScripts/ScreenshotMenu.sh"), { description = "screenshot menu" })
 
 unbind("SUPER", "L")
+-- Super+L locks at once. Ctrl+Alt+L and the power menu's lock show the live dashboard for 2 s first
+-- (Esc cancels): Screensaver.sh exit
 bind("SUPER", "L", exec_cmd("$HOME/.config/hypr/scripts/LockScreen.sh"), { description = "lock screen" })
+unbind("CTRL ALT", "L")
+bind("CTRL ALT", "L", exec_cmd("$HOME/.config/hypr/UserScripts/Screensaver.sh exit lock"), { description = "lock screen" })
 
 -- the system bind points at UserScripts/WallpaperRandom.sh, which does not exist; the script is in scripts/
 unbind("CTRL ALT", "W")
