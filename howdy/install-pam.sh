@@ -51,6 +51,12 @@ printf 'x\0' | sudo -u "$SUDO_USER" "$LIBEXEC/pam-password-typed" || { say "veri
 if printf '\0' | sudo -u "$SUDO_USER" "$LIBEXEC/pam-password-typed"; then say "verify: helper accepted an empty field"; exit 1; fi
 sudo -u "$SUDO_USER" /usr/bin/python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$LIBEXEC/howdy-face-check" ||
   { say "verify: howdy-face-check does not parse"; exit 1; }
+# an empty Enter must never keep hyprlock "checking": --background answers at once (and scans
+# only for hyprlock, so this call starts no scan)
+start=$(date +%s%N)
+timeout 3 sudo -u "$SUDO_USER" "$LIBEXEC/howdy-face-check" --background </dev/null ||
+  { say "verify: howdy-face-check --background failed"; exit 1; }
+(( ($(date +%s%N) - start) / 1000000 < 1500 )) || { say "verify: howdy-face-check --background is slow"; exit 1; }
 say "Installed. Lock the screen in Hyprland (Super+L) to try it."
 
 # the earlier stacks' helper goes once no PAM file uses it (a copy stays in the backup)
