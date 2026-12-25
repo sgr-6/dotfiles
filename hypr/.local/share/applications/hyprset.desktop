@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Wi-Fi, sound, display, power and every other setting (Hyprland)
+Keywords=settings;preferences;control;wifi;bluetooth;sound;display;power;users;printers;
+Exec=sh -c "\\$HOME/.config/hypr/UserScripts/Settings.sh"
+Icon=preferences-system
+Terminal=false
+Categories=Settings;
+OnlyShowIn=Hyprland;

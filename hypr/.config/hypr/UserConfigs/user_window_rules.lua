@@ -139,3 +139,13 @@ local apply_window_rule = user_window_rules_helper.apply_window_rule
 --   float = true,
 --   center = true,
 -- })
+
+-- Terminal tools from the settings menu and the bar (UserScripts/Tool.sh, Settings.sh):
+-- nmtui, wiremix, btop, gdu, bluetoothctl, fastfetch float in the middle.
+apply_window_rule({
+  name = "user-float-hyprset-tui",
+  match = { class = "^(hyprset\\.tui)$" },
+  float = true,
+  center = true,
+  size = "(monitor_w*0.55) (monitor_h*0.6)",
+})

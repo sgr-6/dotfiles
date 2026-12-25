@@ -105,6 +105,7 @@
 	"return-type": "json",
 	"escape": false,
 	"exec-on-event": true,
+	"signal": 14,   // IdleInhibit.sh sends it: the settings menu and the bar always agree
 	"interval": 30,
 	"exec": "$HOME/.config/hypr/scripts/IdleInhibit.sh status",
 	"on-click": "$HOME/.config/hypr/scripts/IdleInhibit.sh toggle"
@@ -212,7 +213,7 @@
 "custom/power": {
 	"format": "⏻",
 	"on-click": "$HOME/.config/hypr/UserScripts/RofiPower.sh",
-	"on-click-right": "$HOME/.config/hypr/scripts/ChangeBlur.sh",
+	"on-click-right": "$HOME/.config/hypr/UserScripts/Settings.sh power",
 	"tooltip": true,
 	"tooltip-format": "Left Click: Power Menu\nRight Click: Change Blur",
 },

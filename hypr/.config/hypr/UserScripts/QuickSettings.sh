@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# GNOME-style quick settings for the swaync panel.
+# Quick settings tiles for the swaync panel.
 #   QuickSettings.sh get <tile>      -> prints true/false (swaync update-command)
 #   QuickSettings.sh toggle <tile>   -> applies $SWAYNC_TOGGLE_STATE (swaync toggle button)
-#   QuickSettings.sh open <page>     -> opens GNOME Settings on a page (wifi, bluetooth, ...)
+#   QuickSettings.sh open <page>     -> the native settings menu (Settings.sh) on that page;
+#                                       GNOME page names are mapped, no GNOME window opens
 # Tiles: wifi bluetooth powersaver nightlight dark dnd airplane caffeine
 
 scripts="$HOME/.config/hypr/scripts"
@@ -17,7 +18,7 @@ get() {
     dark) [ "$(gsettings get org.gnome.desktop.interface color-scheme)" = "'prefer-dark'" ] ;;
     dnd) [ "$(swaync-client -D 2>/dev/null)" = true ] ;;
     airplane) rfkill list wlan 2>/dev/null | grep -q 'Soft blocked: yes' ;;
-    caffeine) ! pgrep -x hypridle >/dev/null ;;
+    caffeine) systemctl --user is-active --quiet idle-inhibit.service ;;   # = the bar's stay awake
     *) return 1 ;;
   esac
 }
@@ -39,24 +40,24 @@ set_tile() { # set_tile <tile> <true|false>
     dark) gsettings set org.gnome.desktop.interface color-scheme "$([ "$on" = true ] && echo prefer-dark || echo default)" ;;
     dnd) [ "$on" = true ] && swaync-client -dn >/dev/null || swaync-client -df >/dev/null ;;
     airplane) [ "$on" = true ] && rfkill block all || { rfkill unblock wlan; nmcli radio wifi on; } ;;
-    caffeine)
-      if [ "$on" = true ]; then pkill -x hypridle
-      elif ! pgrep -x hypridle >/dev/null; then setsid hypridle >/dev/null 2>&1 &
-      fi ;;
+    caffeine) "$scripts/IdleInhibit.sh" "$([ "$on" = true ] && echo on || echo off)" ;;
   esac
 }
 
 case "$1" in
   get) get "$2" && echo true || echo false ;;
   toggle) set_tile "$2" "${SWAYNC_TOGGLE_STATE:-false}" ;;
-  open) timeout 1 swaync-client -cp >/dev/null 2>&1
-        # GNOME Settings' Bluetooth page needs GNOME's rfkill helper, which only
-        # GNOME starts; without it the page says "No Bluetooth Found".
-        if ! busctl --user status org.gnome.SettingsDaemon.Rfkill >/dev/null 2>&1; then
-          setsid -f /usr/libexec/gsd-rfkill >/dev/null 2>&1 </dev/null
-          sleep 0.5
-        fi
-        # GTK_THEME=Hypr-BW (~/.themes/Hypr-BW): the black-and-white look, only here
-        setsid env XDG_CURRENT_DESKTOP=GNOME GTK_THEME=Hypr-BW gnome-control-center ${2:+"$2"} >/dev/null 2>&1 & ;;
+  open)
+    case "${2:-}" in
+      network|wifi|wwan) page=wifi ;;
+      mouse) page=touchpad ;;
+      applications|default-apps) page=apps ;;
+      universal-access) page=accessibility ;;
+      multitasking) page=windows ;;
+      background|color) page=appearance ;;
+      online-accounts|search|wellbeing|wacom) page= ;;
+      *) page=${2:-} ;;
+    esac
+    exec "$HOME/.config/hypr/UserScripts/Settings.sh" $page ;;
   *) echo "usage: $0 get|toggle <tile> | open [page]" >&2; exit 1 ;;
 esac

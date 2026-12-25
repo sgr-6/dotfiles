@@ -170,6 +170,18 @@ bind("SUPER SHIFT", "Tab", dispatch("workspace", "m-1"), { description = "previo
 bind("SUPER ALT", "Tab", dispatch("changegroupactive", "f"), { description = "Change Group Forward" })
 bind("SUPER ALT SHIFT", "Tab", dispatch("changegroupactive", "b"), { description = "Change Group Back" })
 
+-- KooL's ASUS keys (Armoury Crate, keyboard RGB, fan profile) call rog-control-center and
+-- asusctl, which an Acer does not have: they did nothing. Fans: the bar's fan item.
+unbind("", "XF86Launch1")
+unbind("", "XF86Launch3")
+unbind("", "XF86Launch4")
+
+-- Raw settings (UserScripts/Settings.sh); Super+Ctrl+I as Super+I is "add master"
+bind("SUPER CTRL", "I", exec_cmd("$HOME/.config/hypr/UserScripts/Settings.sh"), { description = "settings" })
+-- Power button: what Settings > power & idle > power button says (suspend by default).
+-- Without this, logind's default powered the laptop off on one short press.
+bind("", "XF86PowerOff", exec_cmd("$HOME/.config/hypr/UserScripts/PowerKey.sh press"), { description = "power button" })
+
 -- >>> fedora-assistant (voice assistant; remove with ~/Projects/fedora-assistant/uninstall.sh)
 -- KooL binds Super+Alt+Space to "float all windows"; without this both would run on every press
 unbind("SUPER ALT", "SPACE")

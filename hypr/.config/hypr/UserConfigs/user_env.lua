@@ -12,3 +12,8 @@
 -- hl.env("GDK_SCALE", "1")
 -- hl.env("QT_SCALE_FACTOR", "1")
 hl.env("WEATHER_UNITS", "metric")
+
+-- Cursor size: Settings > accessibility > cursor size rewrites these two lines
+-- (and GNOME's cursor-size, which GTK apps read, so both desktops match).
+hl.env("XCURSOR_SIZE", "24") -- settings: cursor size
+hl.env("HYPRCURSOR_SIZE", "24") -- settings: cursor size

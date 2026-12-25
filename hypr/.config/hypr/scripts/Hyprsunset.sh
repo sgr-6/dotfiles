@@ -24,7 +24,7 @@ set -euo pipefail
 # for the case where hyprsunset exits on its own, outside this script.
 
 STATE_FILE="$HOME/.cache/.hyprsunset_state"
-TARGET_TEMP="${HYPRSUNSET_TEMP:-4500}"
+TARGET_TEMP="${HYPRSUNSET_TEMP:-$(cat "$HOME/.cache/.hyprsunset_temp" 2>/dev/null || echo 4500)}"   # warmth: Settings > night light
 ICON_MODE="${HYPRSUNSET_ICON_MODE:-mono}"
 
 ensure_state() {

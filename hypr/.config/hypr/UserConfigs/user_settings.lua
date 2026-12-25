@@ -37,6 +37,9 @@ hl.config({
       left_handed = 0,
     },
   },
+  gestures = {
+    workspace_swipe_invert = false,
+  },
 })
 
 -- Multi-language example:

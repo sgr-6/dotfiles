@@ -101,6 +101,7 @@
 "clock#simple": {
 	"interval": 60,
 	"format": "{:%I:%M %p}",
+	//"format": "{:%H:%M}",   // 24 h: Settings > appearance > clock (ToggleWaybarTime.sh)
 	"tooltip-format": "<big>{:%A, %d %B %Y}</big>\n<tt><small>{calendar}</small></tt>",
 	"calendar": {
 		"mode": "month",
