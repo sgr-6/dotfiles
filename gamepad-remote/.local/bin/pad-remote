@@ -1,0 +1,428 @@
+#!/usr/bin/python3
+# pad-remote: use a game controller as a mouse and media remote on the
+# desktop. Works on Wayland (GNOME and Hyprland): it reads the controller with
+# evdev and types/moves through two virtual uinput devices.
+#
+# Buttons (Xbox layout; the controller must be in its normal XInput mode):
+#   left stick   move the pointer        LT (hold)    slow, precise pointer
+#   right stick  scroll                  RT           back (Alt+Left)
+#   A            left click (hold=drag)  B            right click
+#   X            Enter                   Y            apps (GNOME overview /
+#                                                     Hyprland app launcher)
+#   D-pad        arrow keys              LB / RB      volume down / up
+#   View (Back)  Esc                     Menu (Start) play / pause
+#   L3           middle click            R3           F (fullscreen in YouTube, mpv)
+#   Guide (logo) remote off / on - one buzz = off, two buzzes = on
+#
+# Runs as the user service pad-remote.service. Needs python3-evdev and
+# write access to /dev/uinput (install-system.sh sets both up).
+#
+# Test-only environment variables:
+#   PAD_REMOTE_TAG=x       name the virtual devices "pad-remote-x ..."
+#   PAD_REMOTE_NAME=s      only use controllers whose name contains s
+#   PAD_REMOTE_DESKTOP=d   pretend the session desktop is d
+
+import errno
+import math
+import os
+import select
+import signal
+import subprocess
+import sys
+import time
+
+import evdev
+import pyudev
+from evdev import InputDevice, UInput, ecodes as e, ff
+
+# ---- feel -----------------------------------------------------------------
+POINTER_SPEED = 1400.0  # pixels per second at full tilt
+POINTER_CURVE = 2.2     # higher = finer control near the centre
+PRECISION = 0.3         # pointer speed factor while LT is held
+SCROLL_SPEED = 2400.0   # 120 = one wheel notch, so 20 notches per second
+SCROLL_CURVE = 2.0
+DEADZONE = 0.14         # part of the stick travel that is ignored
+TICK = 1 / 250          # pointer update interval while a stick is moved
+TRIGGER_ON, TRIGGER_OFF = 0.5, 0.35  # analog trigger press / release points
+
+# ---- mapping --------------------------------------------------------------
+BACK = ("key", (e.KEY_LEFTALT, e.KEY_LEFT))
+BUTTONS = {
+    e.BTN_A: ("mouse", e.BTN_LEFT),
+    e.BTN_B: ("mouse", e.BTN_RIGHT),
+    e.BTN_X: ("key", (e.KEY_ENTER,)),
+    e.BTN_Y: ("home", None),
+    e.BTN_TL: ("key", (e.KEY_VOLUMEDOWN,)),
+    e.BTN_TR: ("key", (e.KEY_VOLUMEUP,)),
+    e.BTN_SELECT: ("key", (e.KEY_ESC,)),
+    e.BTN_START: ("key", (e.KEY_PLAYPAUSE,)),
+    e.BTN_THUMBL: ("mouse", e.BTN_MIDDLE),
+    e.BTN_THUMBR: ("key", (e.KEY_F,)),
+    # pads that report the triggers or the d-pad as buttons
+    e.BTN_TL2: ("precision", None),
+    e.BTN_TR2: BACK,
+    e.BTN_DPAD_UP: ("key", (e.KEY_UP,)),
+    e.BTN_DPAD_DOWN: ("key", (e.KEY_DOWN,)),
+    e.BTN_DPAD_LEFT: ("key", (e.KEY_LEFT,)),
+    e.BTN_DPAD_RIGHT: ("key", (e.KEY_RIGHT,)),
+}
+HAT_KEYS = {e.ABS_HAT0X: (e.KEY_LEFT, e.KEY_RIGHT), e.ABS_HAT0Y: (e.KEY_UP, e.KEY_DOWN)}
+TRIGGERS = (e.ABS_Z, e.ABS_RZ)  # LT, RT on xpad controllers
+
+KEYS = sorted({e.KEY_LEFTMETA, e.KEY_D, e.KEY_LEFTALT}
+              | {k for kind, arg in BUTTONS.values() if kind == "key" for k in arg}
+              | {k for pair in HAT_KEYS.values() for k in pair})
+MOUSE_BUTTONS = [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE]
+MOUSE_AXES = [e.REL_X, e.REL_Y, e.REL_WHEEL, e.REL_HWHEEL,
+              e.REL_WHEEL_HI_RES, e.REL_HWHEEL_HI_RES]
+
+TAG = os.environ.get("PAD_REMOTE_TAG", "")
+PREFIX = "pad-remote" + (f"-{TAG}" if TAG else "")
+ONLY_NAME = os.environ.get("PAD_REMOTE_NAME", "")
+
+
+def log(*args):
+    print(*args, flush=True)
+
+
+def session_desktop():
+    """The desktop of the session that is logged in now (GNOME or Hyprland)."""
+    forced = os.environ.get("PAD_REMOTE_DESKTOP")
+    if forced:
+        return forced
+    try:
+        out = subprocess.run(["systemctl", "--user", "show-environment"],
+                             capture_output=True, text=True, timeout=2).stdout
+        for line in out.splitlines():
+            if line.startswith("XDG_CURRENT_DESKTOP="):
+                return line.split("=", 1)[1]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return os.environ.get("XDG_CURRENT_DESKTOP", "")
+
+
+def home_keys():
+    if "hyprland" in session_desktop().lower():
+        return (e.KEY_LEFTMETA, e.KEY_D)  # Hyprland: app launcher
+    return (e.KEY_LEFTMETA,)              # GNOME: Super alone opens the overview
+
+
+def shape(x, y, curve):
+    """Round deadzone, then a power curve; returns a vector of length 0..1."""
+    mag = math.hypot(x, y)
+    if mag <= DEADZONE:
+        return 0.0, 0.0
+    m = min(1.0, (mag - DEADZONE) / (1 - DEADZONE)) ** curve
+    return x / mag * m, y / mag * m
+
+
+def is_gamepad(dev):
+    name = dev.name or ""
+    if ONLY_NAME:
+        if ONLY_NAME not in name:
+            return False
+    elif name.startswith("pad-remote"):
+        return False  # our own test pads and virtual devices
+    caps = dev.capabilities()
+    keys, axes = set(caps.get(e.EV_KEY, [])), {a for a, _ in caps.get(e.EV_ABS, [])}
+    return e.BTN_A in keys and {e.ABS_X, e.ABS_Y, e.ABS_RX, e.ABS_RY} <= axes
+
+
+class Outputs:
+    """The virtual keyboard and mouse, and what each pad input holds down."""
+
+    def __init__(self):
+        self.kbd = UInput({e.EV_KEY: KEYS}, name=f"{PREFIX} keyboard")
+        self.mouse = UInput({e.EV_KEY: MOUSE_BUTTONS, e.EV_REL: MOUSE_AXES},
+                            name=f"{PREFIX} mouse")
+        self.held = {}  # source -> [(uinput, code), ...] in press order
+
+    def press(self, source, outputs):
+        if source in self.held:
+            return
+        self.held[source] = list(outputs)
+        for dev, code in outputs:
+            dev.write(e.EV_KEY, code, 1)
+            dev.syn()
+
+    def release(self, source):
+        for dev, code in reversed(self.held.pop(source, [])):
+            dev.write(e.EV_KEY, code, 0)
+            dev.syn()
+
+    def release_all(self):
+        for source in list(self.held):
+            self.release(source)
+
+    def rel(self, events):
+        wrote = False
+        for code, value in events:
+            if value:
+                self.mouse.write(e.EV_REL, code, value)
+                wrote = True
+        if wrote:
+            self.mouse.syn()
+
+    def close(self):
+        self.release_all()
+        self.kbd.close()
+        self.mouse.close()
+
+
+class Pad:
+    def __init__(self, dev):
+        self.dev = dev
+        caps = dev.capabilities()
+        self.info = dict(caps.get(e.EV_ABS, []))
+        self.state = {code: self.norm(code, info.value) for code, info in self.info.items()}
+        self.buzz_on = self.buzz_off = None
+        if e.FF_RUMBLE in caps.get(e.EV_FF, []):
+            try:
+                self.buzz_off = self._effect(0x7000, 0x7000, length=260, delay=0)
+                self.buzz_on = self._effect(0x9000, 0x7000, length=90, delay=90)
+            except OSError as err:
+                log(f"rumble not available: {err}")
+
+    def _effect(self, strong, weak, length, delay):
+        rumble = ff.Rumble(strong_magnitude=strong, weak_magnitude=weak)
+        effect = ff.Effect(e.FF_RUMBLE, -1, 0, ff.Trigger(0, 0), ff.Replay(length, delay),
+                           ff.EffectType(ff_rumble_effect=rumble))
+        return self.dev.upload_effect(effect)
+
+    def norm(self, code, value):
+        """Sticks -> -1..1, triggers -> 0..1, hats stay -1/0/1."""
+        info = self.info[code]
+        if code in HAT_KEYS:
+            return value
+        span = info.max - info.min
+        if span <= 0:
+            return 0.0
+        if code in TRIGGERS:
+            return (value - info.min) / span
+        return max(-1.0, min(1.0, (2 * (value - info.min) / span) - 1))
+
+    def buzz(self, on):
+        effect = self.buzz_on if on else self.buzz_off
+        if effect is not None:
+            try:
+                self.dev.write(e.EV_FF, effect, 2 if on else 1)
+            except OSError:
+                pass
+
+
+class Remote:
+    def __init__(self):
+        self.out = Outputs()
+        self.enabled = True
+        self.pad = None
+        self.precise = False
+        self.last_tick = None
+        self.acc = [0.0, 0.0, 0.0, 0.0]  # x, y, wheel, hwheel (hi-res units)
+        self.notch = [0, 0]              # hi-res units not yet sent as notches
+        self.monitor = pyudev.Monitor.from_netlink(pyudev.Context(), source="udev")
+        self.monitor.filter_by("input")
+        self.monitor.start()
+
+    # -- controller hotplug --------------------------------------------------
+    def scan(self):
+        for path in sorted(evdev.list_devices()):
+            if self.try_open(path):
+                return
+
+    def try_open(self, path):
+        try:
+            dev = InputDevice(path)
+        except OSError:
+            return False
+        try:
+            if not is_gamepad(dev):
+                dev.close()
+                return False
+            self.pad = Pad(dev)
+        except OSError:
+            dev.close()
+            return False
+        log(f"connected: {dev.name} ({path})")
+        return True
+
+    def disconnect(self):
+        self.out.release_all()
+        self.reset_motion()
+        log(f"disconnected: {self.pad.dev.name}")
+        try:
+            self.pad.dev.close()
+        except OSError:
+            pass
+        self.pad = None
+
+    def handle_udev(self):
+        while True:
+            device = self.monitor.poll(timeout=0)
+            if device is None:
+                return
+            node = device.device_node or ""
+            if device.action == "add" and node.startswith("/dev/input/event") and not self.pad:
+                for _ in range(10):  # the node's permissions can lag a moment
+                    if self.try_open(node) or not os.path.exists(node):
+                        break
+                    time.sleep(0.05)
+
+    # -- input ---------------------------------------------------------------
+    def read_pad(self):
+        try:
+            for ev in self.pad.dev.read():
+                self.handle(ev)
+        except BlockingIOError:
+            pass
+        except OSError as err:
+            if err.errno != errno.EAGAIN:
+                self.disconnect()
+
+    def handle(self, ev):
+        if ev.type == e.EV_KEY:
+            if ev.code == e.BTN_MODE:
+                if ev.value == 1:
+                    self.toggle()
+            elif self.enabled and ev.value in (0, 1) and ev.code in BUTTONS:
+                self.button(("btn", ev.code), BUTTONS[ev.code], ev.value == 1)
+        elif ev.type == e.EV_ABS and ev.code in self.pad.info:
+            old = self.pad.state.get(ev.code, 0)
+            value = self.pad.state[ev.code] = self.pad.norm(ev.code, ev.value)
+            if not self.enabled:
+                return
+            if ev.code in HAT_KEYS:
+                self.hat(ev.code, value)
+            elif ev.code == e.ABS_Z:
+                self.precise = value >= (TRIGGER_OFF if self.precise else TRIGGER_ON)
+            elif ev.code == e.ABS_RZ:
+                if old < TRIGGER_ON <= value:
+                    self.button(("rt",), BACK, True)
+                elif value < TRIGGER_OFF:
+                    self.button(("rt",), BACK, False)
+
+    def button(self, source, action, down):
+        kind, arg = action
+        if kind == "precision":
+            self.precise = down
+            return
+        if not down:
+            self.out.release(source)
+            return
+        if kind == "mouse":
+            outputs = [(self.out.mouse, arg)]
+        elif kind == "home":
+            outputs = [(self.out.kbd, k) for k in home_keys()]
+        else:
+            outputs = [(self.out.kbd, k) for k in arg]
+        self.out.press(source, outputs)
+
+    def hat(self, axis, value):
+        source = ("hat", axis)
+        self.out.release(source)
+        if value:
+            neg, pos = HAT_KEYS[axis]
+            self.out.press(source, [(self.out.kbd, neg if value < 0 else pos)])
+
+    def toggle(self):
+        self.enabled = not self.enabled
+        self.out.release_all()
+        self.precise = False
+        self.reset_motion()
+        self.pad.buzz(self.enabled)
+        log("remote on" if self.enabled else "remote off")
+
+    # -- pointer and scroll --------------------------------------------------
+    def velocities(self):
+        s = self.pad.state
+        px, py = shape(s.get(e.ABS_X, 0), s.get(e.ABS_Y, 0), POINTER_CURVE)
+        sx, sy = shape(s.get(e.ABS_RX, 0), s.get(e.ABS_RY, 0), SCROLL_CURVE)
+        if abs(sx) < abs(sy) / 2:  # mostly vertical: don't drift sideways
+            sx = 0.0
+        elif abs(sy) < abs(sx) / 2:
+            sy = 0.0
+        k = POINTER_SPEED * (PRECISION if self.precise else 1.0)
+        # stick up is negative on evdev; scrolling up is a positive wheel value
+        return px * k, py * k, -sy * SCROLL_SPEED, sx * SCROLL_SPEED
+
+    def moving(self):
+        return self.enabled and self.pad is not None and any(self.velocities())
+
+    def reset_motion(self):
+        self.last_tick = None
+        self.acc = [0.0, 0.0, 0.0, 0.0]
+        self.notch = [0, 0]
+
+    def timeout(self):
+        if not self.moving():
+            return None  # nothing moves: sleep until the next event
+        if self.last_tick is None:
+            return 0
+        return max(0.0, self.last_tick + TICK - time.monotonic())
+
+    def tick(self):
+        if not self.moving():
+            if self.last_tick is not None:
+                self.reset_motion()
+            return
+        now = time.monotonic()
+        if self.last_tick is None:
+            self.last_tick = now - TICK
+        if now - self.last_tick < TICK * 0.9:
+            return
+        dt = min(now - self.last_tick, 0.05)
+        self.last_tick = now
+        steps = []
+        for i, v in enumerate(self.velocities()):
+            self.acc[i] += v * dt
+            step = int(self.acc[i])  # whole units; the rest carries over
+            self.acc[i] -= step
+            steps.append(step)
+        dx, dy, wheel, hwheel = steps
+        notches = []
+        for i, hires in enumerate((wheel, hwheel)):
+            self.notch[i] += hires
+            n = int(self.notch[i] / 120)
+            self.notch[i] -= n * 120
+            notches.append(n)
+        self.out.rel([(e.REL_X, dx), (e.REL_Y, dy),
+                      (e.REL_WHEEL_HI_RES, wheel), (e.REL_WHEEL, notches[0]),
+                      (e.REL_HWHEEL_HI_RES, hwheel), (e.REL_HWHEEL, notches[1])])
+
+    # -- main loop -----------------------------------------------------------
+    def run(self):
+        self.scan()
+        if not self.pad:
+            log("waiting for a controller")
+        while True:
+            fds = [self.monitor] + ([self.pad.dev.fd] if self.pad else [])
+            ready, _, _ = select.select(fds, [], [], self.timeout())
+            if self.monitor in ready:
+                self.handle_udev()
+            if self.pad and self.pad.dev.fd in ready:
+                self.read_pad()
+            self.tick()
+
+    def close(self):
+        self.out.close()
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        remote = Remote()
+    except (OSError, evdev.uinput.UInputError) as err:
+        log(f"cannot open /dev/uinput ({err}). Run once: "
+            "sudo ~/dotfiles/gamepad-remote/install-system.sh")
+        return 1
+    log(f"started ({PREFIX} keyboard + mouse)")
+    try:
+        remote.run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        remote.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
