@@ -13,6 +13,7 @@ WAYBAR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/waybar"
 MODULES_FILES=(
   "$WAYBAR_DIR/Modules"         # clock, clock#2, clock#3, clock#4, clock#5
   "$WAYBAR_DIR/ModulesVertical" # clock#vertical
+  "$WAYBAR_DIR/UserModules"     # clock#simple (the clock on this bar)
 )
 
 # Nerd Font clock glyph (U+F017) used by the "clock" and "clock#2" formats.
@@ -38,6 +39,7 @@ FORMATS_12H=(
   '{:L%B | %a %d, %Y | %I:%M %p}'      # clock#4
   '{:%A, %I:%M %P}'                    # clock#5
   "$CLOCK_GLYPH\n{:%I\n%M\n%p\n\n$CAL_GLYPH \n%d\n%m\n%y}"   # clock#vertical
+  '{:%I:%M %p}'                        # clock#simple
 )
 
 FORMATS_24H=(
@@ -47,6 +49,7 @@ FORMATS_24H=(
   '{:L%B | %a %d, %Y | %H:%M}'         # clock#4
   '{:%a %d | %H:%M}'                   # clock#5
   "$CLOCK_GLYPH\n{:%H\n%M\n%S\n\n$CAL_GLYPH \n%d\n%m\n%y}"   # clock#vertical
+  '{:%H:%M}'                           # clock#simple
 )
 
 notify_swaync() {
@@ -85,13 +88,13 @@ escape_bre() {
 comment_out() {
   local file="$1" esc
   esc=$(escape_bre "$2")
-  sed -i "s#^\([[:space:]]*\)\(\"format\":[[:space:]]*\"${esc}\".*\)#\1//\2#" "$file"
+  sed --follow-symlinks -i "s#^\([[:space:]]*\)\(\"format\":[[:space:]]*\"${esc}\".*\)#\1//\2#" "$file"
 }
 
 uncomment() {
   local file="$1" esc
   esc=$(escape_bre "$2")
-  sed -i "s#^\([[:space:]]*\)//[[:space:]]*\(\"format\":[[:space:]]*\"${esc}\".*\)#\1\2#" "$file"
+  sed --follow-symlinks -i "s#^\([[:space:]]*\)//[[:space:]]*\(\"format\":[[:space:]]*\"${esc}\".*\)#\1\2#" "$file"
 }
 
 # $1: 12h | 24h

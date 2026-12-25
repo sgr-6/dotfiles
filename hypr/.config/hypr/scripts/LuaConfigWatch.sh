@@ -62,6 +62,21 @@ for rel_dir in lua configs UserConfigs; do
 done
 [ "${#watch_dirs[@]}" -gt 0 ] || exit 0
 
+# The files in these directories are often stow links into ~/dotfiles. Saving
+# one writes the file in its real directory, and an inotify watch on the link's
+# directory never sees that, so hand edits and the settings menu applied nothing
+# until a manual reload. Watch the real directories too.
+for dir in "${watch_dirs[@]}"; do
+  for file in "$dir"/*.lua; do
+    [ -L "$file" ] || continue
+    real_dir="$(dirname "$(readlink -f "$file")")"
+    case " ${watch_dirs[*]} " in
+    *" $real_dir "*) ;;
+    *) watch_dirs+=("$real_dir") ;;
+    esac
+  done
+done
+
 # Only `.lua` files are loaded from these directories. Everything else in them
 # (kitty themes, LegacyConfigs, wallust output) is not config, and reloading for
 # it would be pure churn.

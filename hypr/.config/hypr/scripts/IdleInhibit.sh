@@ -47,9 +47,9 @@ case "${1:-}" in
       printf '%s\n' '{"text": "", "alt": "deactivated", "class": "deactivated", "tooltip": "Stay awake: OFF"}'
     fi
     ;;
-  toggle) if is_on; then turn_off; else turn_on; fi ;;
-  on) turn_on ;;
-  off) turn_off ;;
+  toggle) if is_on; then turn_off; else turn_on; fi; pkill -RTMIN+14 waybar ;;
+  on) turn_on; pkill -RTMIN+14 waybar ;;
+  off) turn_off; pkill -RTMIN+14 waybar ;;
   *)
     echo "Usage: $0 {status|toggle|on|off}" >&2
     exit 1

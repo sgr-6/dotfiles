@@ -715,6 +715,23 @@ get_weather_units_label() {
   fi
 }
 
+# Entries for tools this laptop does not have, or for menus no key opens, are
+# hidden instead of failing when chosen. Install the tool and the entry returns.
+hide_unavailable() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+    "["*) ;;   # headers and categories always stay
+    *Ghostty*) command -v ghostty >/dev/null || continue ;;
+    *Starship*) command -v starship >/dev/null || continue ;;
+    *SDDM*) command -v sddm >/dev/null || continue ;;
+    *Wlogout*) command -v wlogout >/dev/null && grep -qs Wlogout.sh "$HOME/.config/hypr/UserConfigs/user_keybinds.lua" || continue ;;   # power menu is RofiPower.sh
+    *"Weather units"*) grep -qs 'custom/weather' "$HOME/.config/hypr/waybar/config" || continue ;;
+    esac
+    printf '%s\n' "$line"
+  done
+}
+
 show_category_menu() {
   local category="$1"
   local quick_settings_monitor="$2"
@@ -793,7 +810,7 @@ EOF
   "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
   sub_choice=$(
     {
-      printf "%s\n" "$options"
+      printf "%s\n" "$options" | hide_unavailable
       printf "\n"
       printf "[ SUPER+SHIFT+E to return to main menu ]\n"
     } | rofi -i -dmenu -config "$rofi_theme" \
@@ -863,7 +880,7 @@ main() {
   "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
 
   choice=$(
-    show_main_menu | rofi -i -dmenu -config "$rofi_theme" \
+    show_main_menu | hide_unavailable | rofi -i -dmenu -config "$rofi_theme" \
       -mesg "Left: Categories • Right: Quick Links" \
       -theme-str 'listview { columns: 2; lines: 5; }'
   )

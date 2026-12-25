@@ -104,6 +104,11 @@ local startup_commands = {
   "$HOME/.config/hypr/scripts/MonitorWatcher.sh",
   -- Music widget on the bar (pixel visualiser + scrolling title) and its card.
   "qs -c musiccard -n",
+  -- Power button: logind would power off; Hyprland handles it (Settings > power & idle)
+  "$HOME/.config/hypr/UserScripts/PowerKey.sh hold",
+    -- GNOME's sharing helper (GNOME starts it in every session): file sharing and
+    -- media sharing from Settings > more > sharing then work here too
+    "/usr/libexec/gsd-sharing",
   -- >>> fedora-assistant (voice assistant)
   -- each line does nothing on a machine without the assistant
   "[ -d ~/.config/quickshell/fedora ] && qs -c fedora -n",
