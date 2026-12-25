@@ -1,0 +1,5 @@
+\.stow-local-ignore
+README\.md
+install-system\.sh
+^/system
+^/tests

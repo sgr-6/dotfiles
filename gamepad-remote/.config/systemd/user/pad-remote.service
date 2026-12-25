@@ -1,0 +1,17 @@
+[Unit]
+Description=Game controller as a desktop mouse and media remote
+Documentation=file://%h/dotfiles/gamepad-remote/README.md
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/pad-remote
+Restart=on-failure
+RestartSec=5
+MemoryMax=100M
+
+[Install]
+WantedBy=graphical-session.target
