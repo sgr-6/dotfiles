@@ -195,3 +195,5 @@ bind("SUPER ALT", "space", exec_cmd("$HOME/.local/bin/fedora-ctl listen"), { des
 
 -- Hacker console (ethical hacking lab: device discovery and port scans), ~/.local/bin/hacker-console
 bind("SUPER ALT", "X", exec_cmd("$HOME/.local/bin/hacker-console"), { description = "hacker console" })
+-- Minimize / restore the hacker console window (hide it behind Kali, bring it back)
+bind("SUPER ALT", "Z", exec_cmd("$HOME/.local/bin/hacker-console-min"), { description = "hacker console minimize/restore" })
