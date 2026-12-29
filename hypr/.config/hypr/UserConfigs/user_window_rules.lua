@@ -159,3 +159,12 @@ apply_window_rule({
   match = { class = "^(hyprset\\.screensaver)$" },
   idle_inhibit = "none",
 })
+
+-- The hacker console (~/.local/bin/hacker-console) floats in the middle, large.
+apply_window_rule({
+  name = "user-float-hacker-console",
+  match = { class = "^(hacker\\.console)$" },
+  float = true,
+  center = true,
+  size = "(monitor_w*0.7) (monitor_h*0.75)",
+})

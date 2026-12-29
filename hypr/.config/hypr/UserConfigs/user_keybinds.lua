@@ -192,3 +192,6 @@ unbind("SUPER ALT", "SPACE")
 unbind("SUPER ALT", "space")
 bind("SUPER ALT", "space", exec_cmd("$HOME/.local/bin/fedora-ctl listen"), { description = "Fedora: push to talk" })
 -- <<< fedora-assistant
+
+-- Hacker console (ethical hacking lab: device discovery and port scans), ~/.local/bin/hacker-console
+bind("SUPER ALT", "X", exec_cmd("$HOME/.local/bin/hacker-console"), { description = "hacker console" })

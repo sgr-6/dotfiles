@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hacker Console
+Comment=Find devices on the lab network and scan their ports
+Exec=hacker-console
+Icon=utilities-terminal
+Terminal=false
+Categories=Network;Security;
