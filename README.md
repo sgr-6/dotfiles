@@ -2,6 +2,10 @@
 
 Personal Hyprland setup on Fedora 44, built on top of [KooL's Hyprland-Dots](https://github.com/LinuxBeginnings/Hyprland-Dots). The configuration is managed with GNU Stow and keeps GDM/GNOME available as a fallback.
 
+> **Public and free to use:** this whole rice (Hyprland, Waybar, Rofi, Quickshell, kitty and the GNOME fallback) is public. Clone it, use it and adapt it under the [GPL-3.0 licence](LICENSE).
+>
+> **Voice control:** it hooks into [Fedora](https://github.com/sgr-6/fedora-assistant), the offline AI voice assistant I built and open-sourced under MIT. Say "Fedora" and a command, or press `SUPER + ALT + SPACE`. Without it installed, the hooks do nothing.
+
 ## Setup
 
 | Component | Version / Details |
